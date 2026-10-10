@@ -6,6 +6,7 @@ export const purchaseOrdersApi = {
     return apiClient.get(`/purchase-orders${q}`);
   },
   get(id) { return apiClient.get(`/purchase-orders/${id}`); },
+  getSummary(id) { return apiClient.get(`/purchase-orders/${id}/summary`); },
   create(data) { return apiClient.post('/purchase-orders', data); },
   update(id, data) { return apiClient.patch(`/purchase-orders/${id}`, data); },
   submit(id) { return apiClient.post(`/purchase-orders/${id}/submit`, {}); },
@@ -27,3 +28,14 @@ export const goodsReceiptsApi = {
   cancel(id, data) { return apiClient.post(`/goods-receipts/${id}/cancel`, data || {}); },
   discrepancy(id, data) { return apiClient.post(`/goods-receipts/${id}/discrepancy`, data || {}); },
 };
+
+export const importShipmentsApi = {
+  list(params) {
+    const q = params ? `?${new URLSearchParams(params)}` : '';
+    return apiClient.get(`/import-shipments${q}`);
+  },
+  get(id) { return apiClient.get(`/import-shipments/${id}`); },
+  create(data) { return apiClient.post('/import-shipments', data); },
+  update(id, data) { return apiClient.patch(`/import-shipments/${id}`, data); },
+};
+

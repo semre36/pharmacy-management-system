@@ -33,6 +33,7 @@ import reportRoutes from './reportRoutes.js';
 import searchRoutes from './searchRoutes.js';
 import importRoutes from './importRoutes.js';
 import exportRoutes from './exportRoutes.js';
+import importShipmentRoutes from './importShipmentRoutes.js';
 import partnerRoutes from '../partners/partnerRouter.js';
 import masterDataRouter from '../masterData/masterDataRouter.js';
 
@@ -72,6 +73,7 @@ router.use(reportRoutes);
 router.use(searchRoutes);
 router.use(importRoutes);
 router.use(exportRoutes);
+router.use(importShipmentRoutes);
 for (const buildRouter of partnerRoutes) router.use(buildRouter());
 router.use(masterDataRouter);
 

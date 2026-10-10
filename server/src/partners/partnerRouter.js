@@ -14,6 +14,9 @@ const suppliersEntity = definePartnerResource({
     { key: 'address', column: 'address' },
     { key: 'country', column: 'country' },
     { key: 'taxRegistrationNumber', column: 'tax_registration_number' },
+    { key: 'paymentTerms', column: 'payment_terms' },
+    { key: 'leadTimeDays', column: 'lead_time_days', coerce: (v) => (v === '' || v === undefined || v === null ? null : Number(v)) },
+    { key: 'preferredCurrency', column: 'preferred_currency', coerce: (v) => (v ? String(v).trim().toUpperCase() : 'ETB') },
   ],
 });
 

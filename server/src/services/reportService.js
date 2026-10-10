@@ -136,6 +136,13 @@ class ReportService {
    * Validate and normalize date parameters
    * Formats into 'YYYY-MM-DD 00:00:00' and 'YYYY-MM-DD 23:59:59' for consistent datetime queries
    */
+  formatLocalDate(date) {
+    const y = date.getFullYear();
+    const m = String(date.getMonth() + 1).padStart(2, '0');
+    const d = String(date.getDate()).padStart(2, '0');
+    return `${y}-${m}-${d}`;
+  }
+
   normalizeDateRange(startDateStr, endDateStr, defaultDays = 30) {
     let start = startDateStr;
     let end = endDateStr;
@@ -151,17 +158,15 @@ class ReportService {
 
     if (!start && !end) {
       const now = new Date();
-      const past = new Date();
-      past.setDate(now.getDate() - defaultDays);
-      start = past.toISOString().slice(0, 10);
-      end = now.toISOString().slice(0, 10);
+      const past = new Date(now.getTime() - defaultDays * 86400000);
+      start = this.formatLocalDate(past);
+      end = this.formatLocalDate(now);
     } else if (start && !end) {
-      end = new Date().toISOString().slice(0, 10);
+      end = this.formatLocalDate(new Date());
     } else if (!start && end) {
       const eDate = new Date(end);
-      const past = new Date(eDate);
-      past.setDate(past.getDate() - defaultDays);
-      start = past.toISOString().slice(0, 10);
+      const past = new Date(eDate.getTime() - defaultDays * 86400000);
+      start = this.formatLocalDate(past);
     }
 
     if (start > end) {

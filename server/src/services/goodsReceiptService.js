@@ -2,6 +2,7 @@ import AppError from '../errors/AppError.js';
 import ValidationError from '../errors/ValidationError.js';
 import authorizationService from '../services/authorizationService.js';
 import inventoryService from '../services/inventoryService.js';
+import auditService from '../services/auditService.js';
 import goodsReceiptRepository from '../repositories/goodsReceiptRepository.js';
 import { getPool } from '../database/pool.js';
 
@@ -161,7 +162,19 @@ async function create(payload, userId) {
       );
     }
     await connection.commit();
-    return getById(grId, userId);
+    const createdReceipt = await getById(grId, userId);
+    await auditService.log({
+      organizationId: createdReceipt.organization_id,
+      branchId: createdReceipt.branch_id,
+      warehouseId: createdReceipt.warehouse_id,
+      actorUserId: userId,
+      action: 'goods_receipt.created',
+      resourceType: 'goods_receipt',
+      resourceId: createdReceipt.id,
+      resourceReference: createdReceipt.receipt_number,
+      details: { purchaseOrderId: createdReceipt.purchase_order_id, lineCount: lines.length },
+    }).catch(() => {});
+    return createdReceipt;
   } catch (err) {
     await connection.rollback();
     throw err;
@@ -189,7 +202,18 @@ async function updateDraft(id, patch, userId) {
     }
   }
   if (patch.notes !== undefined) await getPool().query('UPDATE goods_receipts SET notes = ? WHERE id = ?', [patch.notes, id]);
-  return getById(id, userId);
+  const updatedReceipt = await getById(id, userId);
+  await auditService.log({
+    organizationId: updatedReceipt.organization_id,
+    branchId: updatedReceipt.branch_id,
+    warehouseId: updatedReceipt.warehouse_id,
+    actorUserId: userId,
+    action: 'goods_receipt.updated',
+    resourceType: 'goods_receipt',
+    resourceId: updatedReceipt.id,
+    resourceReference: updatedReceipt.receipt_number,
+  }).catch(() => {});
+  return updatedReceipt;
 }
 
 async function start(id, userId) {
@@ -198,7 +222,20 @@ async function start(id, userId) {
     throw new AppError(`Cannot move from ${receipt.status} to receiving`, { statusCode: 409, code: 'INVALID_GR_STATUS_TRANSITION' });
   }
   await getPool().query("UPDATE goods_receipts SET status = 'receiving' WHERE id = ?", [id]);
-  return getById(id, userId);
+  const updatedReceipt = await getById(id, userId);
+  await auditService.log({
+    organizationId: updatedReceipt.organization_id,
+    branchId: updatedReceipt.branch_id,
+    warehouseId: updatedReceipt.warehouse_id,
+    actorUserId: userId,
+    action: 'goods_receipt.receiving_started',
+    resourceType: 'goods_receipt',
+    resourceId: updatedReceipt.id,
+    resourceReference: updatedReceipt.receipt_number,
+    beforeValues: { status: receipt.status },
+    afterValues: { status: 'receiving' },
+  }).catch(() => {});
+  return updatedReceipt;
 }
 
 async function markDiscrepancy(id, { notes } = {}, userId) {
@@ -209,7 +246,21 @@ async function markDiscrepancy(id, { notes } = {}, userId) {
   const discrepancyNote = notes ? `[Discrepancy]: ${notes}` : '[Discrepancy flagged]';
   const updatedNotes = receipt.notes ? `${receipt.notes}\n${discrepancyNote}` : discrepancyNote;
   await getPool().query("UPDATE goods_receipts SET status = 'discrepancy', notes = ? WHERE id = ?", [updatedNotes, id]);
-  return getById(id, userId);
+  const updatedReceipt = await getById(id, userId);
+  await auditService.log({
+    organizationId: updatedReceipt.organization_id,
+    branchId: updatedReceipt.branch_id,
+    warehouseId: updatedReceipt.warehouse_id,
+    actorUserId: userId,
+    action: 'goods_receipt.discrepancy_flagged',
+    resourceType: 'goods_receipt',
+    resourceId: updatedReceipt.id,
+    resourceReference: updatedReceipt.receipt_number,
+    reason: notes || null,
+    beforeValues: { status: receipt.status },
+    afterValues: { status: 'discrepancy' },
+  }).catch(() => {});
+  return updatedReceipt;
 }
 
 async function cancel(id, { reason, notes } = {}, userId) {
@@ -223,7 +274,21 @@ async function cancel(id, { reason, notes } = {}, userId) {
     updatedNotes = updatedNotes ? `${updatedNotes}\n[Cancelled]: ${cancelReason}` : `[Cancelled]: ${cancelReason}`;
   }
   await getPool().query("UPDATE goods_receipts SET status = 'cancelled', notes = ? WHERE id = ?", [updatedNotes, id]);
-  return getById(id, userId);
+  const updatedReceipt = await getById(id, userId);
+  await auditService.log({
+    organizationId: updatedReceipt.organization_id,
+    branchId: updatedReceipt.branch_id,
+    warehouseId: updatedReceipt.warehouse_id,
+    actorUserId: userId,
+    action: 'goods_receipt.cancelled',
+    resourceType: 'goods_receipt',
+    resourceId: updatedReceipt.id,
+    resourceReference: updatedReceipt.receipt_number,
+    reason: cancelReason || null,
+    beforeValues: { status: receipt.status },
+    afterValues: { status: 'cancelled' },
+  }).catch(() => {});
+  return updatedReceipt;
 }
 
 async function complete(id, userId) {
@@ -329,7 +394,21 @@ async function complete(id, userId) {
 
     await connection.query("UPDATE goods_receipts SET status = 'completed' WHERE id = ?", [id]);
     await connection.commit();
-    return getById(id, userId);
+    const completedReceipt = await getById(id, userId);
+    await auditService.log({
+      organizationId: completedReceipt.organization_id,
+      branchId: completedReceipt.branch_id,
+      warehouseId: completedReceipt.warehouse_id,
+      actorUserId: userId,
+      action: 'goods_receipt.completed',
+      resourceType: 'goods_receipt',
+      resourceId: completedReceipt.id,
+      resourceReference: completedReceipt.receipt_number,
+      details: { purchaseOrderId: completedReceipt.purchase_order_id, poStatus: allFull ? 'fully_received' : 'partially_received' },
+      beforeValues: { status: receipt.status },
+      afterValues: { status: 'completed' },
+    }).catch(() => {});
+    return completedReceipt;
   } catch (err) {
     await connection.rollback();
     throw err;

@@ -9,6 +9,7 @@ const router = Router();
 router.use(authenticate);
 
 router.get('/purchase-orders', requirePermission('purchase_order.view'), purchaseOrderController.list);
+router.get('/purchase-orders/:id/summary', requirePermission('purchase_order.view'), purchaseOrderController.getSummary);
 router.get('/purchase-orders/:id', requirePermission('purchase_order.view'), purchaseOrderController.getById);
 router.post('/purchase-orders', requirePermission('purchase_order.create'), purchaseOrderController.create);
 router.patch('/purchase-orders/:id', requirePermission('purchase_order.update'), purchaseOrderController.updateDraft);

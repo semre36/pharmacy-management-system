@@ -69,4 +69,11 @@ async function cancel(req, res, next) {
   } catch (err) { next(err); }
 }
 
-export default { list, getById, create, updateDraft, submit, approve, reject, cancel };
+async function getSummary(req, res, next) {
+  try {
+    const summary = await purchaseOrderService.getSummary(parseIdParam(req.params.id), req.user.id);
+    res.json({ success: true, data: summary });
+  } catch (err) { next(err); }
+}
+
+export default { list, getById, getSummary, create, updateDraft, submit, approve, reject, cancel };

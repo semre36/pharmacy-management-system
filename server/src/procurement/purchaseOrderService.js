@@ -2,6 +2,7 @@ import AppError from '../errors/AppError.js';
 import ValidationError from '../errors/ValidationError.js';
 import authorizationService from '../services/authorizationService.js';
 import notificationService from '../services/notificationService.js';
+import auditService from '../services/auditService.js';
 import purchaseOrderRepository from './purchaseOrderRepository.js';
 import { getPool } from '../database/pool.js';
 
@@ -176,7 +177,18 @@ async function create({ organizationId, branchId, supplierId, orderDate, expecte
       );
     }
     await connection.commit();
-    return getById(poId, userId);
+    const createdPo = await getById(poId, userId);
+    await auditService.log({
+      organizationId: createdPo.organization_id,
+      branchId: createdPo.branch_id,
+      actorUserId: userId,
+      action: 'purchase_order.created',
+      resourceType: 'purchase_order',
+      resourceId: createdPo.id,
+      resourceReference: createdPo.po_number,
+      details: { totalAmount: createdPo.total_amount, lineCount: validatedLines.length, currency: createdPo.currency },
+    }).catch(() => {});
+    return createdPo;
   } catch (err) {
     await connection.rollback();
     throw err;
@@ -233,7 +245,18 @@ async function updateDraft(id, { branchId, supplierId, orderDate, expectedDelive
       }
     }
     await connection.commit();
-    return getById(id, userId);
+    const updatedPo = await getById(id, userId);
+    await auditService.log({
+      organizationId: updatedPo.organization_id,
+      branchId: updatedPo.branch_id,
+      actorUserId: userId,
+      action: 'purchase_order.updated',
+      resourceType: 'purchase_order',
+      resourceId: updatedPo.id,
+      resourceReference: updatedPo.po_number,
+      details: { totalAmount: updatedPo.total_amount, currency: updatedPo.currency },
+    }).catch(() => {});
+    return updatedPo;
   } catch (err) {
     await connection.rollback();
     throw err;
@@ -261,7 +284,77 @@ async function markFinalStatus(id, target, { reason, statusPrevious } = {}, user
   } else {
     await getPool().query('UPDATE purchase_orders SET status = ? WHERE id = ?', [target, id]);
   }
-  return getById(id, userId);
+  const resultPo = await getById(id, userId);
+  await auditService.log({
+    organizationId: resultPo.organization_id,
+    branchId: resultPo.branch_id,
+    actorUserId: userId,
+    action: `purchase_order.${target}`,
+    resourceType: 'purchase_order',
+    resourceId: resultPo.id,
+    resourceReference: resultPo.po_number,
+    reason: reason || null,
+    beforeValues: { status: po.status },
+    afterValues: { status: target },
+  }).catch(() => {});
+  return resultPo;
+}
+
+async function getSummary(id, userId) {
+  const po = await getById(id, userId);
+  const lines = po.lines || [];
+
+  let totalOrderedQuantity = 0;
+  let totalReceivedQuantity = 0;
+  let totalPendingQuantity = 0;
+  let completedLineItems = 0;
+
+  const itemSummaries = lines.map((line) => {
+    const ordered = Number(line.ordered_quantity);
+    const received = Number(line.received_quantity || 0);
+    const pending = Math.max(0, ordered - received);
+    const isCompleted = received >= ordered;
+
+    totalOrderedQuantity += ordered;
+    totalReceivedQuantity += received;
+    totalPendingQuantity += pending;
+    if (isCompleted) completedLineItems += 1;
+
+    return {
+      lineId: line.id,
+      productId: line.product_id,
+      productName: line.product_name,
+      productCode: line.product_code,
+      unitId: line.unit_id,
+      unitName: line.unit_name,
+      orderedQuantity: ordered,
+      receivedQuantity: received,
+      pendingQuantity: pending,
+      unitPrice: Number(line.unit_price),
+      lineTotal: Number(line.line_total),
+      isCompleted,
+      completionRate: ordered > 0 ? Number(((received / ordered) * 100).toFixed(1)) : 0,
+    };
+  });
+
+  const completionPercentage =
+    totalOrderedQuantity > 0
+      ? Number(((totalReceivedQuantity / totalOrderedQuantity) * 100).toFixed(1))
+      : 0;
+
+  return {
+    ...po,
+    summary: {
+      totalOrderedQuantity,
+      totalReceivedQuantity,
+      totalPendingQuantity,
+      totalLineItems: lines.length,
+      completedLineItems,
+      completionPercentage,
+      isFullyReceived: totalOrderedQuantity > 0 && totalReceivedQuantity >= totalOrderedQuantity,
+    },
+    lines: itemSummaries,
+  };
 }
 
 async function submit(id, userId) {
@@ -333,5 +426,5 @@ async function cancel(id, reason, userId) {
 }
 
 export default {
-  list, getById, create, updateDraft, submit, approve, reject, cancel,
+  list, getById, getSummary, create, updateDraft, submit, approve, reject, cancel,
 };

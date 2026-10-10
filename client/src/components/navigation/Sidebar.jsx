@@ -326,11 +326,17 @@ export default function Sidebar({ isOpen, onClose }) {
                 {(isAdmin || isManager || hasPerm('role.view')) && (
                   <NavLink to="/administration/roles" className={subLinkClass}>Roles</NavLink>
                 )}
+                {(isAdmin || isManager || hasPerm('organization.view')) && (
+                  <NavLink to="/administration/organizations" className={subLinkClass}>Organizations</NavLink>
+                )}
                 {(isAdmin || isManager || hasPerm('branch.view')) && (
                   <NavLink to="/administration/branches" className={subLinkClass}>Branches</NavLink>
                 )}
                 {(isAdmin || isManager || hasPerm('warehouse.view')) && (
                   <NavLink to="/administration/warehouses" className={subLinkClass}>Warehouses</NavLink>
+                )}
+                {(isAdmin || isManager || hasPerm('storage_location.view')) && (
+                  <NavLink to="/administration/storage-locations" className={subLinkClass}>Storage Locations</NavLink>
                 )}
                 {(isAdmin || isManager || hasPerm('approval.view')) && (
                   <NavLink to="/approvals" className={subLinkClass}>Approvals</NavLink>

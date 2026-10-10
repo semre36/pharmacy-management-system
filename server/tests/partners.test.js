@@ -245,11 +245,111 @@ test('list scoped by organizationId query + search + pagination', async () => {
   assert.ok(paged.body.data.total >= 3);
 });
 
-test('supplier activate/deactivate transitions status', async () => {
-  const created = await agentOrg1All.post('/api/v1/suppliers').send({ organizationId: org1Id, name: 'Toggle Sup', code: 'TOG' });
+test('supplier update requires supplier.update permission', async () => {
+  const created = await agentOrg1All.post('/api/v1/suppliers').send({ organizationId: org1Id, name: 'Orig Supplier', code: 'OSUP1' });
   const id = created.body.data.supplier.id;
-  await agentOrg1All.post(`/api/v1/suppliers/${id}/deactivate`);
-  assert.equal((await agentOrg1All.get(`/api/v1/suppliers/${id}`)).body.data.supplier.status, 'inactive');
-  await agentOrg1All.post(`/api/v1/suppliers/${id}/activate`);
-  assert.equal((await agentOrg1All.get(`/api/v1/suppliers/${id}`)).body.data.supplier.status, 'active');
+
+  // viewOnlyOrg1 lacks supplier.update -> 403
+  const forbidden = await viewOnlyOrg1.patch(`/api/v1/suppliers/${id}`).send({ name: 'Updated Supplier' });
+  assert.equal(forbidden.status, 403);
+
+  // agentOrg1All has supplier.update -> 200
+  const success = await agentOrg1All.patch(`/api/v1/suppliers/${id}`).send({ name: 'Updated Supplier', contactPerson: 'Dawit' });
+  assert.equal(success.status, 200);
+  assert.equal(success.body.data.supplier.name, 'Updated Supplier');
+  assert.equal(success.body.data.supplier.contact_person, 'Dawit');
 });
+
+test('supplier deactivation requires supplier.deactivate permission', async () => {
+  const created = await agentOrg1All.post('/api/v1/suppliers').send({ organizationId: org1Id, name: 'Deact Sup', code: 'DSUP1' });
+  const id = created.body.data.supplier.id;
+
+  // viewOnlyOrg1 lacks supplier.deactivate -> 403
+  const forbidden = await viewOnlyOrg1.post(`/api/v1/suppliers/${id}/deactivate`);
+  assert.equal(forbidden.status, 403);
+
+  // agentOrg1All has supplier.deactivate -> 200
+  const success = await agentOrg1All.post(`/api/v1/suppliers/${id}/deactivate`);
+  assert.equal(success.status, 200);
+  assert.equal(success.body.data.supplier.status, 'inactive');
+});
+
+test('customer update requires customer.update permission', async () => {
+  const created = await agentOrg1All.post('/api/v1/customers').send({ organizationId: org1Id, name: 'Orig Customer', code: 'OCUST1' });
+  const id = created.body.data.customer.id;
+
+  // viewOnlyOrg1 lacks customer.update -> 403
+  const forbidden = await viewOnlyOrg1.patch(`/api/v1/customers/${id}`).send({ name: 'Updated Customer' });
+  assert.equal(forbidden.status, 403);
+
+  // agentOrg1All has customer.update -> 200
+  const success = await agentOrg1All.patch(`/api/v1/customers/${id}`).send({ name: 'Updated Customer', territory: 'Addis Ababa' });
+  assert.equal(success.status, 200);
+  assert.equal(success.body.data.customer.name, 'Updated Customer');
+  assert.equal(success.body.data.customer.territory, 'Addis Ababa');
+});
+
+test('customer deactivation requires customer.deactivate permission', async () => {
+  const created = await agentOrg1All.post('/api/v1/customers').send({ organizationId: org1Id, name: 'Deact Cust', code: 'DCUST1' });
+  const id = created.body.data.customer.id;
+
+  // viewOnlyOrg1 lacks customer.deactivate -> 403
+  const forbidden = await viewOnlyOrg1.post(`/api/v1/customers/${id}/deactivate`);
+  assert.equal(forbidden.status, 403);
+
+  // agentOrg1All has customer.deactivate -> 200
+  const success = await agentOrg1All.post(`/api/v1/customers/${id}/deactivate`);
+  assert.equal(success.status, 200);
+  assert.equal(success.body.data.customer.status, 'inactive');
+});
+
+test('supplier search and pagination work server-side', async () => {
+  const sups = ['MedPharma Logistics', 'Global Med Supply', 'National Med Importer'];
+  for (const name of sups) {
+    // eslint-disable-next-line no-await-in-loop
+    await agentOrg1All.post('/api/v1/suppliers').send({ organizationId: org1Id, name, telephone: '0911223344' });
+  }
+
+  const searchRes = await agentOrg1All.get('/api/v1/suppliers?search=Logistics');
+  assert.ok(searchRes.body.data.total >= 1);
+  assert.equal(searchRes.body.data.items[0].name, 'MedPharma Logistics');
+
+  const pagedRes = await agentOrg1All.get('/api/v1/suppliers?limit=2&page=1&sort=name');
+  assert.equal(pagedRes.body.data.items.length, 2);
+  assert.ok(pagedRes.body.data.total >= 3);
+});
+
+test('customer identity validation rejects invalid customer_type', async () => {
+  const res = await agentOrg1All.post('/api/v1/customers').send({
+    organizationId: org1Id,
+    name: 'Invalid Type Cust',
+    customerType: 'government_agency',
+  });
+  assert.equal(res.status, 400);
+  assert.equal(res.body.error.code, 'VALIDATION_ERROR');
+});
+
+test('customer activate/deactivate transitions status', async () => {
+  const created = await agentOrg1All.post('/api/v1/customers').send({ organizationId: org1Id, name: 'Toggle Cust', code: 'TCUST' });
+  const id = created.body.data.customer.id;
+  await agentOrg1All.post(`/api/v1/customers/${id}/deactivate`);
+  assert.equal((await agentOrg1All.get(`/api/v1/customers/${id}`)).body.data.customer.status, 'inactive');
+  await agentOrg1All.post(`/api/v1/customers/${id}/activate`);
+  assert.equal((await agentOrg1All.get(`/api/v1/customers/${id}`)).body.data.customer.status, 'active');
+});
+
+test('no inventory quantity changes occur from supplier or customer operations', async () => {
+  const [beforeCount] = await pool.query('SELECT COUNT(*) AS total, COALESCE(SUM(quantity), 0) AS qty FROM inventory');
+  const [beforeMovements] = await pool.query('SELECT COUNT(*) AS total FROM stock_movements');
+
+  await agentOrg1All.post('/api/v1/suppliers').send({ organizationId: org1Id, name: 'Inv Check Supplier', code: 'ICS1' });
+  await agentOrg1All.post('/api/v1/customers').send({ organizationId: org1Id, name: 'Inv Check Customer', code: 'ICC1' });
+
+  const [afterCount] = await pool.query('SELECT COUNT(*) AS total, COALESCE(SUM(quantity), 0) AS qty FROM inventory');
+  const [afterMovements] = await pool.query('SELECT COUNT(*) AS total FROM stock_movements');
+
+  assert.equal(Number(beforeCount[0].total), Number(afterCount[0].total));
+  assert.equal(Number(beforeCount[0].qty), Number(afterCount[0].qty));
+  assert.equal(Number(beforeMovements[0].total), Number(afterMovements[0].total));
+});
+

@@ -285,92 +285,120 @@ function ProductsPage() {
       </div>
 
       {showForm && (
-        <form onSubmit={handleSubmit} className="mt-4 bg-white rounded-lg shadow p-5 space-y-5">
-          <fieldset>
-            <legend className="font-semibold text-slate-800">Basic Identity</legend>
-            <div className="mt-2 grid grid-cols-2 gap-4">
-              {!editing && (
-                <select value={form.organizationId ?? ''} onChange={(e) => setForm({ ...form, organizationId: e.target.value })} className="rounded border border-slate-300 px-3 py-2">
-                  <option value="">Organization…</option>
-                  {orgs.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
-                </select>
-              )}
-              <input placeholder="Name" value={form.name ?? ''} onChange={(e) => setForm({ ...form, name: e.target.value })} className="rounded border border-slate-300 px-3 py-2" />
-              <input placeholder="Code / SKU" value={form.code ?? ''} onChange={(e) => setForm({ ...form, code: e.target.value })} className="rounded border border-slate-300 px-3 py-2" />
-              <input placeholder="Barcode" value={form.barcode ?? ''} onChange={(e) => setForm({ ...form, barcode: e.target.value })} className="rounded border border-slate-300 px-3 py-2" />
-              <input placeholder="Description" value={form.description ?? ''} onChange={(e) => setForm({ ...form, description: e.target.value })} className="rounded border border-slate-300 px-3 py-2" />
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs animate-fadeIn">
+          <div className="bg-white rounded-xl shadow-2xl max-w-3xl w-full p-6 border border-slate-200 max-h-[90vh] overflow-y-auto">
+            <div className="flex items-center justify-between pb-4 border-b border-slate-200">
+              <h3 className="text-lg font-bold text-slate-900">
+                {editing ? 'Edit Product' : 'Create New Product'}
+              </h3>
+              <button
+                type="button"
+                onClick={() => setShowForm(false)}
+                className="text-slate-400 hover:text-slate-600 text-xl font-bold p-1 leading-none transition-colors"
+                aria-label="Close modal"
+              >
+                ×
+              </button>
             </div>
-          </fieldset>
 
-          <fieldset>
-            <legend className="font-semibold text-slate-800">Pharmaceutical Information</legend>
-            <div className="mt-2 grid grid-cols-3 gap-4">
-              <select value={form.brandId ?? ''} onChange={(e) => setForm({ ...form, brandId: e.target.value })} className="rounded border border-slate-300 px-3 py-2">
-                <option value="">Brand…</option>
-                {brands.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
-              </select>
-              <select value={form.genericId ?? ''} onChange={(e) => setForm({ ...form, genericId: e.target.value })} className="rounded border border-slate-300 px-3 py-2">
-                <option value="">Generic…</option>
-                {generics.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
-              </select>
-              <select value={form.dosageFormId ?? ''} onChange={(e) => setForm({ ...form, dosageFormId: e.target.value })} className="rounded border border-slate-300 px-3 py-2">
-                <option value="">Dosage form…</option>
-                {dosageForms.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
-              </select>
-              <select value={form.routeId ?? ''} onChange={(e) => setForm({ ...form, routeId: e.target.value })} className="rounded border border-slate-300 px-3 py-2">
-                <option value="">Route…</option>
-                {routes.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
-              </select>
-              <select value={form.categoryId ?? ''} onChange={(e) => setForm({ ...form, categoryId: e.target.value })} className="rounded border border-slate-300 px-3 py-2">
-                <option value="">Category…</option>
-                {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-              </select>
-              <select value={form.therapeuticCategoryId ?? ''} onChange={(e) => setForm({ ...form, therapeuticCategoryId: e.target.value })} className="rounded border border-slate-300 px-3 py-2">
-                <option value="">Therapeutic category…</option>
-                {therapeuticCategories.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
-              </select>
-              <select value={form.manufacturerId ?? ''} onChange={(e) => setForm({ ...form, manufacturerId: e.target.value })} className="rounded border border-slate-300 px-3 py-2">
-                <option value="">Manufacturer…</option>
-                {manufacturers.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
-              </select>
-            </div>
-          </fieldset>
+            <form onSubmit={handleSubmit} className="mt-4 space-y-5">
+              <fieldset>
+                <legend className="font-semibold text-slate-800 text-sm">Basic Identity</legend>
+                <div className="mt-2 grid grid-cols-2 gap-4">
+                  {!editing && (
+                    <select value={form.organizationId ?? ''} onChange={(e) => setForm({ ...form, organizationId: e.target.value })} className="rounded-lg border border-slate-300 px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none">
+                      <option value="">Organization…</option>
+                      {orgs.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
+                    </select>
+                  )}
+                  <input placeholder="Name *" value={form.name ?? ''} onChange={(e) => setForm({ ...form, name: e.target.value })} className="rounded-lg border border-slate-300 px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none" />
+                  <input placeholder="Code / SKU *" value={form.code ?? ''} onChange={(e) => setForm({ ...form, code: e.target.value })} className="rounded-lg border border-slate-300 px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none" />
+                  <input placeholder="Barcode" value={form.barcode ?? ''} onChange={(e) => setForm({ ...form, barcode: e.target.value })} className="rounded-lg border border-slate-300 px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none" />
+                  <input placeholder="Description" value={form.description ?? ''} onChange={(e) => setForm({ ...form, description: e.target.value })} className="col-span-2 rounded-lg border border-slate-300 px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none" />
+                </div>
+              </fieldset>
 
-          <fieldset>
-            <legend className="font-semibold text-slate-800">Classification &amp; Regulatory</legend>
-            <div className="mt-2 grid grid-cols-4 gap-4">
-              <select value={form.prescriptionClassification ?? 'prescription'} onChange={(e) => setForm({ ...form, prescriptionClassification: e.target.value })} className="rounded border border-slate-300 px-3 py-2">
-                {PRESCRIPTION_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-              </select>
-              <select value={form.controlledClassification ?? 'none'} onChange={(e) => setForm({ ...form, controlledClassification: e.target.value })} className="rounded border border-slate-300 px-3 py-2">
-                {CONTROLLED_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-              </select>
-              <select value={form.antibioticClassification ?? 'none'} onChange={(e) => setForm({ ...form, antibioticClassification: e.target.value })} className="rounded border border-slate-300 px-3 py-2">
-                {ANTIBIOTIC_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-              </select>
-              <input placeholder="Registration number" value={form.registrationNumber ?? ''} onChange={(e) => setForm({ ...form, registrationNumber: e.target.value })} className="rounded border border-slate-300 px-3 py-2" />
-            </div>
-          </fieldset>
+              <fieldset>
+                <legend className="font-semibold text-slate-800 text-sm">Pharmaceutical Information</legend>
+                <div className="mt-2 grid grid-cols-3 gap-4">
+                  <select value={form.brandId ?? ''} onChange={(e) => setForm({ ...form, brandId: e.target.value })} className="rounded-lg border border-slate-300 px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none">
+                    <option value="">Brand…</option>
+                    {brands.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
+                  </select>
+                  <select value={form.genericId ?? ''} onChange={(e) => setForm({ ...form, genericId: e.target.value })} className="rounded-lg border border-slate-300 px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none">
+                    <option value="">Generic…</option>
+                    {generics.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
+                  </select>
+                  <select value={form.dosageFormId ?? ''} onChange={(e) => setForm({ ...form, dosageFormId: e.target.value })} className="rounded-lg border border-slate-300 px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none">
+                    <option value="">Dosage form…</option>
+                    {dosageForms.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
+                  </select>
+                  <select value={form.routeId ?? ''} onChange={(e) => setForm({ ...form, routeId: e.target.value })} className="rounded-lg border border-slate-300 px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none">
+                    <option value="">Route…</option>
+                    {routes.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
+                  </select>
+                  <select value={form.categoryId ?? ''} onChange={(e) => setForm({ ...form, categoryId: e.target.value })} className="rounded-lg border border-slate-300 px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none">
+                    <option value="">Category…</option>
+                    {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                  </select>
+                  <select value={form.therapeuticCategoryId ?? ''} onChange={(e) => setForm({ ...form, therapeuticCategoryId: e.target.value })} className="rounded-lg border border-slate-300 px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none">
+                    <option value="">Therapeutic category…</option>
+                    {therapeuticCategories.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+                  </select>
+                  <select value={form.manufacturerId ?? ''} onChange={(e) => setForm({ ...form, manufacturerId: e.target.value })} className="rounded-lg border border-slate-300 px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none">
+                    <option value="">Manufacturer…</option>
+                    {manufacturers.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
+                  </select>
+                </div>
+              </fieldset>
 
-          <fieldset>
-            <legend className="font-semibold text-slate-800">Storage Requirement / Stock Policy</legend>
-            <div className="mt-2 grid grid-cols-4 gap-4">
-              <select value={form.storageRequirement ?? 'normal'} onChange={(e) => setForm({ ...form, storageRequirement: e.target.value })} className="rounded border border-slate-300 px-3 py-2">
-                {STORAGE_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-              </select>
-              <input type="number" placeholder="Min stock level" value={form.minStockLevel ?? ''} onChange={(e) => setForm({ ...form, minStockLevel: e.target.value })} className="rounded border border-slate-300 px-3 py-2" />
-              <input type="number" placeholder="Max stock level" value={form.maxStockLevel ?? ''} onChange={(e) => setForm({ ...form, maxStockLevel: e.target.value })} className="rounded border border-slate-300 px-3 py-2" />
-              <input type="number" placeholder="Reorder level" value={form.reorderLevel ?? ''} onChange={(e) => setForm({ ...form, reorderLevel: e.target.value })} className="rounded border border-slate-300 px-3 py-2" />
-            </div>
-          </fieldset>
+              <fieldset>
+                <legend className="font-semibold text-slate-800 text-sm">Classification &amp; Regulatory</legend>
+                <div className="mt-2 grid grid-cols-4 gap-4">
+                  <select value={form.prescriptionClassification ?? 'prescription'} onChange={(e) => setForm({ ...form, prescriptionClassification: e.target.value })} className="rounded-lg border border-slate-300 px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none">
+                    {PRESCRIPTION_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+                  </select>
+                  <select value={form.controlledClassification ?? 'none'} onChange={(e) => setForm({ ...form, controlledClassification: e.target.value })} className="rounded-lg border border-slate-300 px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none">
+                    {CONTROLLED_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+                  </select>
+                  <select value={form.antibioticClassification ?? 'none'} onChange={(e) => setForm({ ...form, antibioticClassification: e.target.value })} className="rounded-lg border border-slate-300 px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none">
+                    {ANTIBIOTIC_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+                  </select>
+                  <input placeholder="Registration number" value={form.registrationNumber ?? ''} onChange={(e) => setForm({ ...form, registrationNumber: e.target.value })} className="rounded-lg border border-slate-300 px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none" />
+                </div>
+              </fieldset>
 
-          <div className="flex gap-2">
-            <button type="submit" disabled={submitting} className="bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-xl px-4 py-2 text-sm shadow-xs transition disabled:opacity-50">
-              {submitting ? 'Saving…' : editing ? 'Save changes' : 'Create'}
-            </button>
-            <button type="button" onClick={() => setShowForm(false)} className="border border-slate-300 hover:bg-slate-50 text-slate-700 font-medium rounded-xl px-4 py-2 text-sm transition">Cancel</button>
+              <fieldset>
+                <legend className="font-semibold text-slate-800 text-sm">Storage Requirement / Stock Policy</legend>
+                <div className="mt-2 grid grid-cols-4 gap-4">
+                  <select value={form.storageRequirement ?? 'normal'} onChange={(e) => setForm({ ...form, storageRequirement: e.target.value })} className="rounded-lg border border-slate-300 px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none">
+                    {STORAGE_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+                  </select>
+                  <input type="number" placeholder="Min stock level" value={form.minStockLevel ?? ''} onChange={(e) => setForm({ ...form, minStockLevel: e.target.value })} className="rounded-lg border border-slate-300 px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none" />
+                  <input type="number" placeholder="Max stock level" value={form.maxStockLevel ?? ''} onChange={(e) => setForm({ ...form, maxStockLevel: e.target.value })} className="rounded-lg border border-slate-300 px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none" />
+                  <input type="number" placeholder="Reorder level" value={form.reorderLevel ?? ''} onChange={(e) => setForm({ ...form, reorderLevel: e.target.value })} className="rounded-lg border border-slate-300 px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none" />
+                </div>
+              </fieldset>
+
+              <div className="flex justify-end gap-3 pt-4 border-t border-slate-200">
+                <button
+                  type="button"
+                  onClick={() => setShowForm(false)}
+                  className="px-4 py-2 border border-slate-300 hover:bg-slate-50 text-slate-700 font-medium rounded-lg text-sm transition"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={submitting}
+                  className="px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-lg text-sm font-semibold disabled:opacity-50 transition"
+                >
+                  {submitting ? 'Saving…' : editing ? 'Save changes' : 'Create'}
+                </button>
+              </div>
+            </form>
           </div>
-        </form>
+        </div>
       )}
 
       <div className="mt-4 bg-white rounded-lg shadow overflow-x-auto">

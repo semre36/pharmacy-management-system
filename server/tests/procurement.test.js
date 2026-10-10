@@ -77,6 +77,9 @@ before(async () => {
   closePool = (await import('../src/database/pool.js')).closePool;
   app = (await import('../src/app.js')).default;
 
+  await pool.query('SET FOREIGN_KEY_CHECKS = 0');
+  await pool.query('DELETE FROM goods_receipt_lines').catch(() => {});
+  await pool.query('DELETE FROM goods_receipts').catch(() => {});
   await pool.query('DELETE FROM purchase_order_lines');
   await pool.query('DELETE FROM purchase_orders');
   await pool.query('DELETE FROM stock_movements');
@@ -86,18 +89,17 @@ before(async () => {
   await pool.query('DELETE FROM product_unit_conversions');
   await pool.query('DELETE FROM product_units');
   await pool.query('DELETE FROM product_active_ingredients');
-  await pool.query('DELETE FROM customer_return_lines');
-  await pool.query('DELETE FROM customer_returns');
-  await pool.query('DELETE FROM supplier_return_lines');
-  await pool.query('DELETE FROM supplier_returns');
-  await pool.query('DELETE FROM refunds');
-  await pool.query('DELETE FROM payment_allocations');
-  await pool.query('DELETE FROM customer_receivables');
-  await pool.query('DELETE FROM payments');
+  await pool.query('DELETE FROM customer_return_lines').catch(() => {});
+  await pool.query('DELETE FROM customer_returns').catch(() => {});
+  await pool.query('DELETE FROM supplier_return_lines').catch(() => {});
+  await pool.query('DELETE FROM supplier_returns').catch(() => {});
+  await pool.query('DELETE FROM refunds').catch(() => {});
+  await pool.query('DELETE FROM payment_allocations').catch(() => {});
+  await pool.query('DELETE FROM customer_receivables').catch(() => {});
+  await pool.query('DELETE FROM payments').catch(() => {});
   await pool.query('DELETE FROM suppliers');
   await pool.query('DELETE FROM customers');
   await pool.query('DELETE FROM manufacturers');
-  await pool.query('SET FOREIGN_KEY_CHECKS = 0');
   await pool.query('DELETE FROM therapeutic_categories');
   await pool.query('DELETE FROM categories');
   await pool.query('DELETE FROM routes');

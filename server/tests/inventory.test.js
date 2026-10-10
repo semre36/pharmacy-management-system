@@ -71,6 +71,14 @@ before(async () => {
   app = (await import('../src/app.js')).default;
   inventoryService = (await import('../src/services/inventoryService.js')).default;
 
+  await pool.query('SET FOREIGN_KEY_CHECKS = 0');
+  await pool.query('DELETE FROM sale_batch_allocations').catch(() => {});
+  await pool.query('DELETE FROM sales_order_items').catch(() => {});
+  await pool.query('DELETE FROM sales_orders').catch(() => {});
+  await pool.query('DELETE FROM goods_receipt_items').catch(() => {});
+  await pool.query('DELETE FROM goods_receipts').catch(() => {});
+  await pool.query('DELETE FROM dispensing_items').catch(() => {});
+  await pool.query('DELETE FROM dispensings').catch(() => {});
   await pool.query('DELETE FROM stock_movements');
   await pool.query('DELETE FROM inventory');
   await pool.query('DELETE FROM recall_actions').catch(() => {});
@@ -87,7 +95,6 @@ before(async () => {
   await pool.query('DELETE FROM therapeutic_categories');
   await pool.query('DELETE FROM categories');
   await pool.query('DELETE FROM routes');
-  await pool.query('SET FOREIGN_KEY_CHECKS = 0');
   await pool.query('DELETE FROM dosage_forms');
   await pool.query('DELETE FROM generics');
   await pool.query('DELETE FROM brands');

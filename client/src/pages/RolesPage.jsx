@@ -134,62 +134,101 @@ function RolesPage() {
       </div>
 
       {notice && <p className="mt-3 text-sm text-green-700">{notice}</p>}
-      {error && <p className="mt-3 text-sm text-red-600" role="alert">{error}</p>}
+      {!showForm && error && <p className="mt-3 text-sm text-red-600" role="alert">{error}</p>}
 
       {showForm && (
-        <form onSubmit={handleSubmit} className="mt-4 bg-white rounded-lg shadow p-5 space-y-4">
-          <div>
-            <label className="block text-sm font-medium text-slate-700">Name</label>
-            <input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} className="mt-1 w-full rounded border border-slate-300 px-3 py-2" />
-          </div>
-          <div>
-            <label className="block text-sm font-medium text-slate-700">Code</label>
-            <input value={form.code} onChange={(e) => setForm({ ...form, code: e.target.value })} className="mt-1 w-full rounded border border-slate-300 px-3 py-2" />
-          </div>
-          <div>
-            <label className="block text-sm font-medium text-slate-700">Description</label>
-            <input value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} className="mt-1 w-full rounded border border-slate-300 px-3 py-2" />
-          </div>
-          {editing && (
-            <div>
-              <label className="block text-sm font-medium text-slate-700">Status</label>
-              <select value={form.status} onChange={(e) => setForm({ ...form, status: e.target.value })} className="mt-1 w-full rounded border border-slate-300 px-3 py-2">
-                <option value="active">active</option>
-                <option value="inactive">inactive</option>
-              </select>
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs animate-fadeIn">
+          <div className="bg-white rounded-xl shadow-2xl max-w-2xl w-full p-6 border border-slate-200 max-h-[90vh] overflow-y-auto">
+            <div className="flex items-center justify-between pb-4 border-b border-slate-200">
+              <h3 className="text-lg font-bold text-slate-900">
+                {editing ? 'Edit Role' : 'Create New Role'}
+              </h3>
+              <button
+                type="button"
+                onClick={() => setShowForm(false)}
+                className="text-slate-400 hover:text-slate-600 text-xl font-bold p-1 leading-none transition-colors"
+                aria-label="Close modal"
+              >
+                ×
+              </button>
             </div>
-          )}
 
-          <div>
-            <p className="text-sm font-medium text-slate-700">Permissions</p>
-            {Object.entries(grouped).map(([module, perms]) => (
-              <div key={module} className="mt-2">
-                <p className="text-xs uppercase text-slate-500">{module}</p>
-                <div className="mt-1 grid grid-cols-2 gap-1">
-                  {perms.map((p) => (
-                    <label key={p.id} className="flex items-center gap-2 text-sm">
-                      <input
-                        type="checkbox"
-                        checked={selectedPermissions.includes(p.id)}
-                        onChange={() => togglePermission(p.id)}
-                      />
-                      <span className="font-mono text-xs">{p.code}</span>
-                    </label>
+            <form onSubmit={handleSubmit} className="mt-4 space-y-4">
+              {error && (
+                <div className="p-3 bg-rose-50 border border-rose-200 text-rose-700 text-xs rounded-lg" role="alert">
+                  {error}
+                </div>
+              )}
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">Name *</label>
+                  <input placeholder="e.g. Senior Pharmacist" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:outline-none" />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">Code *</label>
+                  <input placeholder="e.g. SENIOR_PHARMACIST" value={form.code} onChange={(e) => setForm({ ...form, code: e.target.value })} className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:outline-none" />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">Description</label>
+                <input placeholder="Role purpose and responsibility summary" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:outline-none" />
+              </div>
+
+              {editing && (
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">Status</label>
+                  <select value={form.status} onChange={(e) => setForm({ ...form, status: e.target.value })} className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:outline-none">
+                    <option value="active">active</option>
+                    <option value="inactive">inactive</option>
+                  </select>
+                </div>
+              )}
+
+              <div>
+                <p className="text-xs font-semibold text-slate-700 mb-2">Permissions Matrix</p>
+                <div className="max-h-60 overflow-y-auto border border-slate-200 rounded-lg p-3 space-y-3 bg-slate-50/50">
+                  {Object.entries(grouped).map(([module, perms]) => (
+                    <div key={module} className="border-b border-slate-200 pb-2 last:border-0 last:pb-0">
+                      <p className="text-[11px] font-bold uppercase text-slate-500 tracking-wider mb-1.5">{module}</p>
+                      <div className="grid grid-cols-2 gap-1.5">
+                        {perms.map((p) => (
+                          <label key={p.id} className="flex items-center gap-2 text-xs text-slate-700 hover:text-slate-900 cursor-pointer">
+                            <input
+                              type="checkbox"
+                              className="rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+                              checked={selectedPermissions.includes(p.id)}
+                              onChange={() => togglePermission(p.id)}
+                            />
+                            <span className="font-mono text-[11px]">{p.code}</span>
+                          </label>
+                        ))}
+                      </div>
+                    </div>
                   ))}
                 </div>
               </div>
-            ))}
-          </div>
 
-          <div className="flex gap-2">
-            <button type="submit" disabled={submitting} className="bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-xl px-4 py-2 text-sm shadow-xs transition disabled:opacity-50">
-              {submitting ? 'Saving…' : editing ? 'Save changes' : 'Create'}
-            </button>
-            <button type="button" onClick={() => setShowForm(false)} className="border border-slate-300 hover:bg-slate-50 text-slate-700 font-medium rounded-xl px-4 py-2 text-sm transition">
-              Cancel
-            </button>
+              <div className="flex justify-end gap-3 pt-4 border-t border-slate-200">
+                <button
+                  type="button"
+                  onClick={() => setShowForm(false)}
+                  className="px-4 py-2 border border-slate-300 hover:bg-slate-50 text-slate-700 font-medium rounded-lg text-sm transition"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={submitting}
+                  className="px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-lg text-sm font-semibold disabled:opacity-50 transition"
+                >
+                  {submitting ? 'Saving…' : editing ? 'Save changes' : 'Create'}
+                </button>
+              </div>
+            </form>
           </div>
-        </form>
+        </div>
       )}
 
       <div className="mt-4 bg-white rounded-lg shadow">

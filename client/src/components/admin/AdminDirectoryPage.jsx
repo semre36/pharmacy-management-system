@@ -168,7 +168,7 @@ function AdminDirectoryPage({ title, api, itemListKey, fields, columns, parentOp
       </div>
 
       {notice && <p className="mt-3 text-sm text-green-700">{notice}</p>}
-      {error && <p className="mt-3 text-sm text-red-600" role="alert">{error}</p>}
+      {!showForm && error && <p className="mt-3 text-sm text-red-600" role="alert">{error}</p>}
 
       <div className="mt-4 flex gap-2">
         <input
@@ -187,40 +187,76 @@ function AdminDirectoryPage({ title, api, itemListKey, fields, columns, parentOp
       </div>
 
       {showForm && (
-        <form onSubmit={handleSubmit} className="mt-4 bg-white rounded-lg shadow p-5 space-y-4">
-          {fields.map((f) => (
-            <div key={f.key}>
-              <label className="block text-sm font-medium text-slate-700">{f.label}</label>
-              {f.type === 'parent' || f.type === 'select' ? (
-                <select
-                  value={form[f.key] ?? ''}
-                  onChange={(e) => setForm({ ...form, [f.key]: e.target.value })}
-                  className="mt-1 w-full rounded border border-slate-300 px-3 py-2"
-                >
-                  <option value="">Select…</option>
-                  {(f.type === 'parent' ? parentOptionsData : f.options || []).map((o) => (
-                    <option key={o.value} value={o.value}>{o.label}</option>
-                  ))}
-                </select>
-              ) : (
-                <input
-                  type="text"
-                  value={form[f.key] ?? ''}
-                  onChange={(e) => setForm({ ...form, [f.key]: e.target.value })}
-                  className="mt-1 w-full rounded border border-slate-300 px-3 py-2"
-                />
-              )}
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs animate-fadeIn">
+          <div className="bg-white rounded-xl shadow-2xl max-w-lg w-full p-6 border border-slate-200 max-h-[90vh] overflow-y-auto">
+            <div className="flex items-center justify-between pb-4 border-b border-slate-200">
+              <h3 className="text-lg font-bold text-slate-900">
+                {editingId ? `Edit ${title.replace(/s$/, '')}` : `Create ${title.replace(/s$/, '')}`}
+              </h3>
+              <button
+                type="button"
+                onClick={() => setShowForm(false)}
+                className="text-slate-400 hover:text-slate-600 text-xl font-bold p-1 leading-none transition-colors"
+                aria-label="Close modal"
+              >
+                ×
+              </button>
             </div>
-          ))}
-          <div className="flex gap-2">
-            <button type="submit" disabled={submitting} className="bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-xl px-4 py-2 text-sm shadow-xs disabled:opacity-50 transition">
-              {submitting ? 'Saving…' : editingId ? 'Save changes' : 'Create'}
-            </button>
-            <button type="button" onClick={() => setShowForm(false)} className="border border-slate-300 rounded-xl px-4 py-2 text-sm text-slate-700 hover:bg-slate-50 transition">
-              Cancel
-            </button>
+
+            <form onSubmit={handleSubmit} className="mt-4 space-y-4">
+              {error && (
+                <div className="p-3 bg-rose-50 border border-rose-200 text-rose-700 text-xs rounded-lg" role="alert">
+                  {error}
+                </div>
+              )}
+
+              {fields.map((f) => (
+                <div key={f.key}>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    {f.label} {f.required !== false && <span className="text-rose-500">*</span>}
+                  </label>
+                  {f.type === 'parent' || f.type === 'select' ? (
+                    <select
+                      value={form[f.key] ?? ''}
+                      onChange={(e) => setForm({ ...form, [f.key]: e.target.value })}
+                      className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:outline-none"
+                    >
+                      <option value="">Select {f.label}…</option>
+                      {(f.type === 'parent' ? parentOptionsData : f.options || []).map((o) => (
+                        <option key={o.value} value={o.value}>{o.label}</option>
+                      ))}
+                    </select>
+                  ) : (
+                    <input
+                      type="text"
+                      placeholder={`Enter ${f.label.toLowerCase()}…`}
+                      value={form[f.key] ?? ''}
+                      onChange={(e) => setForm({ ...form, [f.key]: e.target.value })}
+                      className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:outline-none"
+                    />
+                  )}
+                </div>
+              ))}
+
+              <div className="flex justify-end gap-3 pt-4 border-t border-slate-200">
+                <button
+                  type="button"
+                  onClick={() => setShowForm(false)}
+                  className="px-4 py-2 border border-slate-300 rounded-lg text-slate-700 hover:bg-slate-50 text-sm font-medium transition"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={submitting}
+                  className="px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-lg text-sm font-semibold disabled:opacity-50 transition"
+                >
+                  {submitting ? 'Saving…' : editingId ? 'Save changes' : 'Create'}
+                </button>
+              </div>
+            </form>
           </div>
-        </form>
+        </div>
       )}
 
       <div className="mt-4 bg-white rounded-lg shadow">

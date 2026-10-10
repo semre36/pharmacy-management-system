@@ -1,14 +1,16 @@
 import { useEffect, useState } from 'react';
-
+import { useNavigate } from 'react-router-dom';
 import { inventoryApi } from '../features/inventory/api.js';
-import { organizationsApi } from '../features/organizations/api.js';
-import { branchesApi, warehousesApi } from '../features/organizations/api.js';
+import { organizationsApi, branchesApi, warehousesApi, storageLocationsApi } from '../features/organizations/api.js';
 import { productsApi } from '../features/products/api.js';
 import { unitsApi } from './productMasterApis.js';
-import { storageLocationsApi } from '../features/organizations/api.js';
 
-/** Opening balance — a controlled inventory transaction (not a quantity overwrite). */
+/**
+ * Enterprise Opening Balance page:
+ * Allows authorized users to record opening balances via a structured card form.
+ */
 function OpeningBalancePage() {
+  const navigate = useNavigate();
   const [orgs, setOrgs] = useState([]);
   const [branches, setBranches] = useState([]);
   const [warehouses, setWarehouses] = useState([]);
@@ -17,8 +19,16 @@ function OpeningBalancePage() {
   const [units, setUnits] = useState([]);
 
   const [form, setForm] = useState({
-    organizationId: '', branchId: '', warehouseId: '', storageLocationId: '',
-    productId: '', unitId: '', batchNumber: '', expiryDate: '', quantity: '', reason: '',
+    organizationId: '',
+    branchId: '',
+    warehouseId: '',
+    storageLocationId: '',
+    productId: '',
+    unitId: '',
+    batchNumber: '',
+    expiryDate: '',
+    quantity: '',
+    reason: '',
   });
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
@@ -34,23 +44,32 @@ function OpeningBalancePage() {
         productsApi.list({ limit: 100 }),
         unitsApi.list({ limit: 100 }),
       ]);
-      setOrgs(o.data.organizations);
-      setBranches(b.data.branches);
-      setWarehouses(w.data.warehouses);
-      setLocations(l.data.storageLocations);
-      setProducts(p.data.items);
-      setUnits(u.data.items);
+      setOrgs(o.data.organizations || []);
+      setBranches(b.data.branches || []);
+      setWarehouses(w.data.warehouses || []);
+      setLocations(l.data.storageLocations || []);
+      setProducts(p.data.items || []);
+      setUnits(u.data.items || []);
     }
     loadMasters().catch((err) => setError(err.message));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   async function handleSubmit(e) {
     e.preventDefault();
     setError(null);
     setNotice(null);
-    if (!form.organizationId || !form.branchId || !form.warehouseId || !form.storageLocationId || !form.productId || !form.unitId || !form.batchNumber.trim() || !form.expiryDate || !form.quantity) {
-      setError('All fields are required.');
+    if (
+      !form.organizationId ||
+      !form.branchId ||
+      !form.warehouseId ||
+      !form.storageLocationId ||
+      !form.productId ||
+      !form.unitId ||
+      !form.batchNumber.trim() ||
+      !form.expiryDate ||
+      !form.quantity
+    ) {
+      setError('All marked fields are required.');
       return;
     }
     setLoading(true);
@@ -67,8 +86,19 @@ function OpeningBalancePage() {
         quantity: Number(form.quantity),
         reason: form.reason || undefined,
       });
-      setNotice('Opening balance recorded.');
-      setForm({ organizationId: '', branchId: '', warehouseId: '', storageLocationId: '', productId: '', unitId: '', batchNumber: '', expiryDate: '', quantity: '', reason: '' });
+      setNotice('Opening balance successfully recorded with ledger movement.');
+      setForm({
+        organizationId: '',
+        branchId: '',
+        warehouseId: '',
+        storageLocationId: '',
+        productId: '',
+        unitId: '',
+        batchNumber: '',
+        expiryDate: '',
+        quantity: '',
+        reason: '',
+      });
     } catch (err) {
       setError(err.message);
     } finally {
@@ -79,48 +109,227 @@ function OpeningBalancePage() {
   const branchOptions = branches.filter((b) => b.organization_id === Number(form.organizationId));
   const warehouseOptions = warehouses.filter((w) => w.branch_id === Number(form.branchId));
   const locationOptions = locations.filter((l) => l.warehouse_id === Number(form.warehouseId));
-  const productOptions = products;
 
   return (
-    <div className="max-w-3xl">
-      <h1 className="text-xl font-bold text-slate-900">Opening Balance</h1>
-      <p className="mt-1 text-sm text-slate-500">Establishes initial stock through the controlled inventory service.</p>
+    <div className="max-w-3xl space-y-6">
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight text-slate-900">Record Opening Balance</h1>
+          <p className="mt-1 text-sm text-slate-500">
+            Establishes initial stock through the controlled inventory service and movement ledger.
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={() => navigate('/inventory/stock')}
+          className="text-sm font-medium text-blue-600 hover:text-blue-700 cursor-pointer"
+        >
+          &larr; Back to Stock Overview
+        </button>
+      </div>
 
-      {error && <p className="mt-3 text-sm text-red-600" role="alert">{error}</p>}
-      {notice && <p className="mt-3 text-sm text-green-700">{notice}</p>}
+      {error && (
+        <div className="p-4 rounded-xl bg-red-50 border border-red-200 text-sm text-red-700" role="alert">
+          {error}
+        </div>
+      )}
+      {notice && (
+        <div className="p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-sm text-emerald-800">
+          {notice}
+        </div>
+      )}
 
-      <form onSubmit={handleSubmit} className="mt-4 bg-white rounded-lg shadow p-5 space-y-4">
-        <select value={form.organizationId} onChange={(e) => setForm({ ...form, organizationId: e.target.value })} className="w-full rounded border border-slate-300 px-3 py-2">
-          <option value="">Organization…</option>
-          {orgs.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
-        </select>
-        <select value={form.branchId} onChange={(e) => setForm({ ...form, branchId: e.target.value })} className="w-full rounded border border-slate-300 px-3 py-2">
-          <option value="">Branch…</option>
-          {branchOptions.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
-        </select>
-        <select value={form.warehouseId} onChange={(e) => setForm({ ...form, warehouseId: e.target.value })} className="w-full rounded border border-slate-300 px-3 py-2">
-          <option value="">Warehouse…</option>
-          {warehouseOptions.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}
-        </select>
-        <select value={form.storageLocationId} onChange={(e) => setForm({ ...form, storageLocationId: e.target.value })} className="w-full rounded border border-slate-300 px-3 py-2">
-          <option value="">Storage location…</option>
-          {locationOptions.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
-        </select>
-        <select value={form.productId} onChange={(e) => setForm({ ...form, productId: e.target.value })} className="w-full rounded border border-slate-300 px-3 py-2">
-          <option value="">Product…</option>
-          {productOptions.map((p) => <option key={p.id} value={p.id}>{p.name} ({p.code})</option>)}
-        </select>
-        <select value={form.unitId} onChange={(e) => setForm({ ...form, unitId: e.target.value })} className="w-full rounded border border-slate-300 px-3 py-2">
-          <option value="">Unit…</option>
-          {units.map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}
-        </select>
-        <input placeholder="Batch number" value={form.batchNumber} onChange={(e) => setForm({ ...form, batchNumber: e.target.value })} className="w-full rounded border border-slate-300 px-3 py-2" />
-        <input type="date" value={form.expiryDate} onChange={(e) => setForm({ ...form, expiryDate: e.target.value })} className="w-full rounded border border-slate-300 px-3 py-2" />
-        <input type="number" placeholder="Quantity" value={form.quantity} onChange={(e) => setForm({ ...form, quantity: e.target.value })} className="w-full rounded border border-slate-300 px-3 py-2" />
-        <input placeholder="Reason (optional)" value={form.reason} onChange={(e) => setForm({ ...form, reason: e.target.value })} className="w-full rounded border border-slate-300 px-3 py-2" />
-        <div className="flex gap-2">
-          <button type="submit" disabled={loading} className="bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-xl px-4 py-2 text-sm shadow-xs transition disabled:opacity-50">
-            {loading ? 'Saving…' : 'Record opening balance'}
+      <form onSubmit={handleSubmit} className="bg-white rounded-xl border border-slate-200/80 shadow-xs p-6 space-y-4">
+        {/* Hierarchy */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label className="block text-xs font-semibold text-slate-700 mb-1">Organization *</label>
+            <select
+              value={form.organizationId}
+              onChange={(e) =>
+                setForm({
+                  ...form,
+                  organizationId: e.target.value,
+                  branchId: '',
+                  warehouseId: '',
+                  storageLocationId: '',
+                })
+              }
+              className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none"
+              required
+            >
+              <option value="">Select Organization…</option>
+              {orgs.map((o) => (
+                <option key={o.id} value={o.id}>
+                  {o.name}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold text-slate-700 mb-1">Branch *</label>
+            <select
+              value={form.branchId}
+              onChange={(e) =>
+                setForm({
+                  ...form,
+                  branchId: e.target.value,
+                  warehouseId: '',
+                  storageLocationId: '',
+                })
+              }
+              className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none"
+              required
+              disabled={!form.organizationId}
+            >
+              <option value="">Select Branch…</option>
+              {branchOptions.map((b) => (
+                <option key={b.id} value={b.id}>
+                  {b.name}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold text-slate-700 mb-1">Warehouse *</label>
+            <select
+              value={form.warehouseId}
+              onChange={(e) =>
+                setForm({
+                  ...form,
+                  warehouseId: e.target.value,
+                  storageLocationId: '',
+                })
+              }
+              className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none"
+              required
+              disabled={!form.branchId}
+            >
+              <option value="">Select Warehouse…</option>
+              {warehouseOptions.map((w) => (
+                <option key={w.id} value={w.id}>
+                  {w.name}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold text-slate-700 mb-1">Storage Location *</label>
+            <select
+              value={form.storageLocationId}
+              onChange={(e) => setForm({ ...form, storageLocationId: e.target.value })}
+              className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none"
+              required
+              disabled={!form.warehouseId}
+            >
+              <option value="">Select Location…</option>
+              {locationOptions.map((l) => (
+                <option key={l.id}>
+                  {l.name}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+
+        {/* Product & Unit */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label className="block text-xs font-semibold text-slate-700 mb-1">Product *</label>
+            <select
+              value={form.productId}
+              onChange={(e) => setForm({ ...form, productId: e.target.value })}
+              className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none"
+              required
+            >
+              <option value="">Select Product…</option>
+              {products.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name} ({p.code})
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold text-slate-700 mb-1">Packaging Unit *</label>
+            <select
+              value={form.unitId}
+              onChange={(e) => setForm({ ...form, unitId: e.target.value })}
+              className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none"
+              required
+            >
+              <option value="">Select Unit…</option>
+              {units.map((u) => (
+                <option key={u.id} value={u.id}>
+                  {u.name} ({u.code})
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+
+        {/* Batch, Expiry, Qty */}
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div>
+            <label className="block text-xs font-semibold text-slate-700 mb-1">Batch / Lot # *</label>
+            <input
+              type="text"
+              placeholder="e.g. BATCH-2026-A"
+              value={form.batchNumber}
+              onChange={(e) => setForm({ ...form, batchNumber: e.target.value })}
+              className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none"
+              required
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold text-slate-700 mb-1">Expiry Date *</label>
+            <input
+              type="date"
+              value={form.expiryDate}
+              onChange={(e) => setForm({ ...form, expiryDate: e.target.value })}
+              className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none"
+              required
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold text-slate-700 mb-1">Quantity *</label>
+            <input
+              type="number"
+              step="0.001"
+              min="0.001"
+              placeholder="e.g. 500"
+              value={form.quantity}
+              onChange={(e) => setForm({ ...form, quantity: e.target.value })}
+              className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none"
+              required
+            />
+          </div>
+        </div>
+
+        <div>
+          <label className="block text-xs font-semibold text-slate-700 mb-1">Reason / Notes (Optional)</label>
+          <input
+            type="text"
+            placeholder="e.g. Initial migration count from legacy inventory system"
+            value={form.reason}
+            onChange={(e) => setForm({ ...form, reason: e.target.value })}
+            className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none"
+          />
+        </div>
+
+        <div className="pt-2 flex gap-3">
+          <button
+            type="submit"
+            disabled={loading}
+            className="px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-semibold text-sm rounded-xl shadow-xs transition disabled:opacity-50 cursor-pointer"
+          >
+            {loading ? 'Recording…' : 'Record Opening Balance'}
           </button>
         </div>
       </form>

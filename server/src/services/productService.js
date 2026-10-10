@@ -46,12 +46,16 @@ function checkStockPolicy(input) {
 /** Active scope orgs for the user — master entities are organization-level. */
 async function scopeOrgIds(userId) {
   const scope = await authorizationService.getUserScope(userId);
+  if (scope.affiliatedOrgIds?.size > 0) {
+    return [...scope.affiliatedOrgIds];
+  }
   return [...scope.organizationIds];
 }
 
 async function requireOrgAccess(userId, organizationId) {
   const scope = await authorizationService.getUserScope(userId);
-  if (!scope.organizationIds.has(Number(organizationId))) {
+  const allowed = scope.affiliatedOrgIds?.has(Number(organizationId)) || scope.organizationIds.has(Number(organizationId));
+  if (!allowed) {
     throw new AppError('You do not have access to this scope.', { statusCode: 403, code: 'FORBIDDEN' });
   }
 }
@@ -124,7 +128,8 @@ async function getById(id, userId) {
   const product = await productRepository.findById(id);
   if (!product) throw new AppError('Product not found', { statusCode: 404, code: 'PRODUCT_NOT_FOUND' });
   const scope = await authorizationService.getUserScope(userId);
-  if (!scope.organizationIds.has(product.organization_id)) {
+  const allowed = scope.affiliatedOrgIds?.has(product.organization_id) || scope.organizationIds.has(product.organization_id);
+  if (!allowed) {
     throw new AppError('You do not have access to this scope.', { statusCode: 403, code: 'FORBIDDEN' });
   }
   const [ingredients, units, conversions, relationships] = await Promise.all([

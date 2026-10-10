@@ -1171,7 +1171,7 @@ class ReportRepository {
         p.id AS product_id,
         p.name AS product_name,
         p.code AS product_code,
-        SUM(dl.dispensed_quantity) AS total_quantity,
+        SUM(dl.quantity_dispensed) AS total_quantity,
         COUNT(DISTINCT d.id) AS dispensing_count
       FROM dispensing_lines dl
       JOIN dispensings d ON dl.dispensing_id = d.id
@@ -1204,7 +1204,7 @@ class ReportRepository {
         d.payment_status,
         b.name AS branch_name,
         rx.prescription_number,
-        pt.name AS patient_name
+        TRIM(CONCAT(COALESCE(pt.first_name, ''), ' ', COALESCE(pt.last_name, ''))) AS patient_name
       FROM dispensings d
       JOIN branches b ON d.branch_id = b.id
       LEFT JOIN prescriptions rx ON d.prescription_id = rx.id

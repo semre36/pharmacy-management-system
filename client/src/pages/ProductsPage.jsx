@@ -1,9 +1,10 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useContext } from 'react';
 import { Link } from 'react-router-dom';
 
 import { productsApi } from '../features/products/api.js';
 import { organizationsApi } from '../features/organizations/api.js';
 import { Can } from '../features/auth/Can.jsx';
+import { AuthContext } from '../features/auth/AuthContext.jsx';
 import { brandsApi, categoriesApi, dosageFormsApi, genericsApi, manufacturersApi, routesApi, therapeuticCategoriesApi } from './productMasterApis.js';
 
 const PRESCRIPTION_OPTIONS = [
@@ -30,6 +31,7 @@ const STORAGE_OPTIONS = [
 
 /** Products list + create + edit + deactivate/activate (backend-authorized). */
 function ProductsPage() {
+  const { user } = useContext(AuthContext);
   const [products, setProducts] = useState([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
@@ -56,24 +58,33 @@ function ProductsPage() {
   const [manufacturers, setManufacturers] = useState([]);
 
   async function loadMasters() {
-    const [o, b, g, df, r, c, tc, m] = await Promise.all([
-      organizationsApi.list(),
-      brandsApi.list(),
-      genericsApi.list(),
-      dosageFormsApi.list(),
-      routesApi.list(),
-      categoriesApi.list(),
-      therapeuticCategoriesApi.list(),
-      manufacturersApi.list(),
-    ]);
-    setOrgs(o.data.organizations);
-    setBrands(b.data.items);
-    setGenerics(g.data.items);
-    setDosageForms(df.data.items);
-    setRoutes(r.data.items);
-    setCategories(c.data.items);
-    setTherapeuticCategories(tc.data.items);
-    setManufacturers(m.data.items);
+    try {
+      const results = await Promise.allSettled([
+        organizationsApi.list(),
+        brandsApi.list(),
+        genericsApi.list(),
+        dosageFormsApi.list(),
+        routesApi.list(),
+        categoriesApi.list(),
+        therapeuticCategoriesApi.list(),
+        manufacturersApi.list(),
+      ]);
+      const [o, b, g, df, r, c, tc, m] = results;
+      if (o.status === 'fulfilled' && o.value?.data?.organizations) {
+        setOrgs(o.value.data.organizations);
+      } else if (user?.organization_id) {
+        setOrgs([{ id: user.organization_id, name: user.organization_name || 'Current Organization' }]);
+      }
+      if (b.status === 'fulfilled' && b.value?.data?.items) setBrands(b.value.data.items);
+      if (g.status === 'fulfilled' && g.value?.data?.items) setGenerics(g.value.data.items);
+      if (df.status === 'fulfilled' && df.value?.data?.items) setDosageForms(df.value.data.items);
+      if (r.status === 'fulfilled' && r.value?.data?.items) setRoutes(r.value.data.items);
+      if (c.status === 'fulfilled' && c.value?.data?.items) setCategories(c.value.data.items);
+      if (tc.status === 'fulfilled' && tc.value?.data?.items) setTherapeuticCategories(tc.value.data.items);
+      if (m.status === 'fulfilled' && m.value?.data?.items) setManufacturers(m.value.data.items);
+    } catch {
+      // Non-critical reference lists
+    }
   }
 
   async function load() {
@@ -83,8 +94,8 @@ function ProductsPage() {
       const params = { search, status, sort, page, limit };
       if (prescriptionClassification) params.prescriptionClassification = prescriptionClassification;
       const res = await productsApi.list(params);
-      setProducts(res.data.items);
-      setTotal(res.data.total);
+      setProducts(res.data?.items || []);
+      setTotal(res.data?.total || 0);
     } catch (err) {
       setError(err.message);
     } finally {
@@ -93,9 +104,9 @@ function ProductsPage() {
   }
 
   useEffect(() => {
-    loadMasters().catch((err) => setError(err.message));
+    loadMasters();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [user]);
 
   useEffect(() => {
     load();
@@ -104,7 +115,14 @@ function ProductsPage() {
 
   function openCreate() {
     setEditing(null);
-    setForm({ status: 'active', prescriptionClassification: 'prescription', controlledClassification: 'none', antibioticClassification: 'none', storageRequirement: 'normal' });
+    setForm({
+      organizationId: user?.organization_id || (orgs[0]?.id ?? ''),
+      status: 'active',
+      prescriptionClassification: 'prescription',
+      controlledClassification: 'none',
+      antibioticClassification: 'none',
+      storageRequirement: 'normal',
+    });
     setShowForm(true);
     setError(null);
     setNotice(null);

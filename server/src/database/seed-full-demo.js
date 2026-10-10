@@ -196,17 +196,23 @@ export async function seedFullDemo() {
       'product.%', 'purchase_order.%', 'quarantine.%', 'recall.%', 'receivable.%',
       'report.%', 'sale.%', 'search.%', 'stock_count.%', 'stock_movement.%',
       'stock_transfer.%', 'storage_location.%', 'supplier.%', 'supplier_return.%',
-      'user.view', 'warehouse.view', 'data.export.%', 'data.import.%'
+      'user.view', 'warehouse.view', 'data.export.%', 'data.import.%',
+      'brand.%', 'generic.%', 'dosage_form.%', 'route.%', 'category.%',
+      'therapeutic_category.%', 'manufacturer.%', 'active_ingredient.%', 'unit.%'
     ],
     PHARMACIST: [
       'dispensing.%', 'prescription.%', 'patient.%', 'prescriber.%', 'quarantine.%',
-      'recall.%', 'expiry.%', 'inventory.view', 'batch.view', 'product.view',
-      'report.dispensing.view', 'search.view', 'notification.view'
+      'recall.%', 'expiry.%', 'inventory.view', 'batch.view', 'product.%',
+      'report.dispensing.view', 'search.view', 'notification.view',
+      'brand.%', 'generic.%', 'dosage_form.%', 'route.%', 'category.%',
+      'therapeutic_category.%', 'manufacturer.%', 'active_ingredient.%', 'unit.%'
     ],
     PHARMACY_TECHNICIAN: [
       'dispensing.view', 'dispensing.create', 'dispensing.allocate', 'dispensing.update',
       'prescription.view', 'patient.view', 'patient.create', 'prescriber.view',
-      'inventory.view', 'batch.view', 'product.view', 'search.view', 'notification.view'
+      'inventory.view', 'batch.view', 'product.view', 'search.view', 'notification.view',
+      'brand.view', 'generic.view', 'dosage_form.view', 'route.view', 'category.view',
+      'therapeutic_category.view', 'manufacturer.view', 'active_ingredient.view', 'unit.view'
     ],
     CASHIER: [
       'sale.%', 'pos.view', 'payment.create', 'payment.view', 'receivable.view',
@@ -216,7 +222,9 @@ export async function seedFullDemo() {
     STOREKEEPER: [
       'inventory.%', 'batch.%', 'storage_location.%', 'stock_movement.%',
       'stock_transfer.%', 'stock_count.%', 'goods_receipt.%', 'supplier_return.%',
-      'quarantine.%', 'recall.%', 'expiry.%', 'product.view', 'search.view', 'notification.view'
+      'quarantine.%', 'recall.%', 'expiry.%', 'product.view', 'search.view', 'notification.view',
+      'brand.view', 'generic.view', 'dosage_form.view', 'route.view', 'category.view',
+      'therapeutic_category.view', 'manufacturer.view', 'active_ingredient.view', 'unit.view'
     ],
     PROCUREMENT_OFFICER: [
       'purchase_order.%', 'supplier.%', 'goods_receipt.view', 'supplier_return.%',

@@ -54,10 +54,39 @@ async function setUserRoles(userId, roleIds) {
  */
 async function getUserScope(userId) {
   const rows = await userScopeRepository.findByUserId(userId);
+  const orgIds = new Set(rows.filter((r) => r.scope_type === 'organization').map((r) => r.organization_id));
+  const branchIds = new Set(rows.filter((r) => r.scope_type === 'branch').map((r) => r.branch_id));
+  const warehouseIds = new Set(rows.filter((r) => r.scope_type === 'warehouse').map((r) => r.warehouse_id));
+
+  const affiliatedOrgIds = new Set(orgIds);
+  for (const r of rows) {
+    if (r.organization_id) affiliatedOrgIds.add(Number(r.organization_id));
+  }
+
+  const pool = getPool();
+  if (branchIds.size > 0) {
+    const branchArr = [...branchIds];
+    const [bRows] = await pool.query(
+      `SELECT DISTINCT organization_id FROM branches WHERE id IN (${branchArr.map(() => '?').join(',')})`,
+      branchArr,
+    );
+    bRows.forEach((r) => { if (r.organization_id) affiliatedOrgIds.add(Number(r.organization_id)); });
+  }
+
+  if (warehouseIds.size > 0) {
+    const whArr = [...warehouseIds];
+    const [wRows] = await pool.query(
+      `SELECT DISTINCT b.organization_id FROM warehouses w JOIN branches b ON b.id = w.branch_id WHERE w.id IN (${whArr.map(() => '?').join(',')})`,
+      whArr,
+    );
+    wRows.forEach((r) => { if (r.organization_id) affiliatedOrgIds.add(Number(r.organization_id)); });
+  }
+
   return {
-    organizationIds: new Set(rows.filter((r) => r.scope_type === 'organization').map((r) => r.organization_id)),
-    branchIds: new Set(rows.filter((r) => r.scope_type === 'branch').map((r) => r.branch_id)),
-    warehouseIds: new Set(rows.filter((r) => r.scope_type === 'warehouse').map((r) => r.warehouse_id)),
+    organizationIds: orgIds,
+    affiliatedOrgIds,
+    branchIds,
+    warehouseIds,
   };
 }
 

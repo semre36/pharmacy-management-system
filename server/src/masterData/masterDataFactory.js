@@ -24,7 +24,9 @@ export function defineMasterEntity({ key, routeKey, responseKey, table, permissi
 
   async function list({ search, status, page = 1, limit = 20, organizationId, userId } = {}) {
     const scope = await authorizationService.getUserScope(userId);
-    const accessibleOrgIds = [...scope.organizationIds];
+    const accessibleOrgIds = scope.affiliatedOrgIds?.size > 0
+      ? [...scope.affiliatedOrgIds]
+      : [...scope.organizationIds];
 
     const where = [];
     const params = [];
@@ -67,7 +69,8 @@ export function defineMasterEntity({ key, routeKey, responseKey, table, permissi
     const row = rows[0];
     if (!row) throw new AppError(`${noun} not found`, { statusCode: 404, code: `${key.toUpperCase()}_NOT_FOUND` });
     const scope = await authorizationService.getUserScope(userId);
-    if (!scope.organizationIds.has(row.organization_id)) {
+    const allowed = scope.affiliatedOrgIds?.has(row.organization_id) || scope.organizationIds.has(row.organization_id);
+    if (!allowed) {
       throw new AppError('You do not have access to this scope.', { statusCode: 403, code: 'FORBIDDEN' });
     }
     return row;
@@ -85,7 +88,8 @@ export function defineMasterEntity({ key, routeKey, responseKey, table, permissi
     if (details.length) throw new ValidationError('Validation failed', details);
 
     const scope = await authorizationService.getUserScope(userId);
-    if (!scope.organizationIds.has(Number(input.organizationId))) {
+    const allowed = scope.affiliatedOrgIds?.has(Number(input.organizationId)) || scope.organizationIds.has(Number(input.organizationId));
+    if (!allowed) {
       throw new AppError('You do not have access to this scope.', { statusCode: 403, code: 'FORBIDDEN' });
     }
 

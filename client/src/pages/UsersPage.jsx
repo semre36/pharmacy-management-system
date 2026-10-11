@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 
 import { rolesApi, usersApi } from '../features/administration/api.js';
 import { branchesApi, organizationsApi, warehousesApi } from '../features/organizations/api.js';
+import { Can } from '../features/auth/Can.jsx';
 
 /** Manage users: list/create/update/deactivate + role assignment + scope assignment. */
 function UsersPage() {
@@ -24,18 +25,8 @@ function UsersPage() {
     setLoading(true);
     setError(null);
     try {
-      const [usersRes, rolesRes, orgsRes, branchesRes, warehousesRes] = await Promise.all([
-        usersApi.list(),
-        rolesApi.list(),
-        organizationsApi.list(),
-        branchesApi.list(),
-        warehousesApi.list(),
-      ]);
-      setUsers(usersRes.data.users);
-      setRoles(rolesRes.data.roles);
-      setOrganizations(orgsRes.data.organizations);
-      setBranches(branchesRes.data.branches);
-      setWarehouses(warehousesRes.data.warehouses);
+      const usersRes = await usersApi.list();
+      setUsers(usersRes.data?.users || []);
     } catch (err) {
       setError(err.message);
     } finally {
@@ -43,12 +34,31 @@ function UsersPage() {
     }
   }
 
+  async function loadFormData() {
+    try {
+      const [rolesRes, orgsRes, branchesRes, warehousesRes] = await Promise.allSettled([
+        rolesApi.list(),
+        organizationsApi.list(),
+        branchesApi.list(),
+        warehousesApi.list(),
+      ]);
+      if (rolesRes.status === 'fulfilled' && rolesRes.value?.data?.roles) setRoles(rolesRes.value.data.roles);
+      if (orgsRes.status === 'fulfilled' && orgsRes.value?.data?.organizations) setOrganizations(orgsRes.value.data.organizations);
+      if (branchesRes.status === 'fulfilled' && branchesRes.value?.data?.branches) setBranches(branchesRes.value.data.branches);
+      if (warehousesRes.status === 'fulfilled' && warehousesRes.value?.data?.warehouses) setWarehouses(warehousesRes.value.data.warehouses);
+    } catch {
+      // Non-critical reference lists
+    }
+  }
+
   useEffect(() => {
     load();
+    loadFormData();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   function openCreate() {
+    loadFormData();
     setEditing(null);
     setForm({ name: '', email: '', password: '', status: 'active' });
     setSelectedRoles([]);
@@ -59,6 +69,7 @@ function UsersPage() {
   }
 
   async function openEdit(user) {
+    loadFormData();
     setError(null);
     setNotice(null);
     try {
@@ -176,9 +187,11 @@ function UsersPage() {
     <div className="max-w-5xl">
       <div className="flex items-center justify-between">
         <h1 className="text-xl font-bold text-slate-900">Users</h1>
-        <button onClick={openCreate} className="bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-xl px-4 py-2 text-sm shadow-xs transition">
-          + New user
-        </button>
+        <Can permission="user.create">
+          <button onClick={openCreate} className="bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-xl px-4 py-2 text-sm shadow-xs transition">
+            + New user
+          </button>
+        </Can>
       </div>
 
       {notice && <p className="mt-3 text-sm text-green-700">{notice}</p>}
@@ -331,10 +344,14 @@ function UsersPage() {
                     {(user.roles || []).map((r) => r.name).join(', ') || '—'}
                   </td>
                   <td className="p-3 space-x-2">
-                    <button onClick={() => openEdit(user)} className="text-sky-700 hover:underline">Edit</button>
-                    <button onClick={() => toggleStatus(user)} className="text-slate-700 hover:underline">
-                      {user.status === 'active' ? 'Deactivate' : 'Activate'}
-                    </button>
+                    <Can permission="user.update">
+                      <button onClick={() => openEdit(user)} className="text-sky-700 hover:underline">Edit</button>
+                    </Can>
+                    <Can permission="user.deactivate">
+                      <button onClick={() => toggleStatus(user)} className="text-slate-700 hover:underline">
+                        {user.status === 'active' ? 'Deactivate' : 'Activate'}
+                      </button>
+                    </Can>
                   </td>
                 </tr>
               ))}

@@ -500,17 +500,39 @@ export const dispensingService = {
         [newRxStatus, dispensing.prescription_id],
       );
 
-      // Transition Dispensing to Verified -> Payment Pending
-      await dispensingRepository.updateStatus(
-        dispensingId,
-        'payment_pending',
-        {
-          verifiedBy: userId,
-          verifiedAt,
-          verificationNotes,
-        },
-        connection,
-      );
+      // Transition Dispensing to Verified -> Payment Pending (or Completed if zero total amount)
+      const isZeroAmount = roundTo2(dispensing.total_amount) <= 0.000001;
+      if (isZeroAmount) {
+        await inventoryService.finalizeDispensingStockDeduction({
+          dispensingId,
+          userId,
+          connection,
+        });
+
+        await dispensingRepository.updateStatus(
+          dispensingId,
+          'completed',
+          {
+            verifiedBy: userId,
+            verifiedAt,
+            verificationNotes,
+            paymentStatus: 'paid',
+            paidAmount: 0,
+          },
+          connection,
+        );
+      } else {
+        await dispensingRepository.updateStatus(
+          dispensingId,
+          'payment_pending',
+          {
+            verifiedBy: userId,
+            verifiedAt,
+            verificationNotes,
+          },
+          connection,
+        );
+      }
 
       await connection.commit();
       return this.getDispensingById(dispensingId, userId);

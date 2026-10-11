@@ -201,9 +201,14 @@ export const receivableService = {
       if (customer.credit_limit !== null) {
         const creditLimit = Number(customer.credit_limit);
         if (projectedBalance > creditLimit) {
-          // Check if user has permission to authorize credit sale override
-          const userPermissions = await authorizationService.getUserPermissions(userId);
-          const hasCreditAuth = userPermissions.includes('credit_sale.authorize') || userPermissions.includes('approval.credit') || userPermissions.includes('*');
+          const [userPermissions, roles] = await Promise.all([
+            authorizationService.getUserPermissions(userId),
+            authorizationService.getUserRoles(userId),
+          ]);
+          const hasCreditAuth =
+            roles.some((r) => r.code === 'SYSTEM_ADMINISTRATOR') ||
+            userPermissions.includes('credit_sale.authorize') ||
+            userPermissions.includes('approval.credit');
 
           // Check if an approved approval request exists for this customer
           let hasApprovedRequest = false;
@@ -378,8 +383,14 @@ export const receivableService = {
       if (customer.credit_limit !== null) {
         const creditLimit = Number(customer.credit_limit);
         if (projectedBalance > creditLimit) {
-          const userPermissions = await authorizationService.getUserPermissions(userId);
-          const hasCreditAuth = userPermissions.includes('credit_sale.authorize') || userPermissions.includes('approval.credit') || userPermissions.includes('*');
+          const [userPermissions, roles] = await Promise.all([
+            authorizationService.getUserPermissions(userId),
+            authorizationService.getUserRoles(userId),
+          ]);
+          const hasCreditAuth =
+            roles.some((r) => r.code === 'SYSTEM_ADMINISTRATOR') ||
+            userPermissions.includes('credit_sale.authorize') ||
+            userPermissions.includes('approval.credit');
 
           let hasApprovedRequest = false;
           const approvedReq = await approvalRepository.findApprovedRequestForTarget(

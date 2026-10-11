@@ -70,11 +70,10 @@ function ProductsPage() {
         manufacturersApi.list(),
       ]);
       const [o, b, g, df, r, c, tc, m] = results;
-      if (o.status === 'fulfilled' && o.value?.data?.organizations) {
-        setOrgs(o.value.data.organizations);
-      } else if (user?.organization_id) {
-        setOrgs([{ id: user.organization_id, name: user.organization_name || 'Current Organization' }]);
-      }
+      const fetchedOrgs = (o.status === 'fulfilled' && Array.isArray(o.value?.data?.organizations) && o.value.data.organizations.length > 0)
+        ? o.value.data.organizations
+        : (user?.organization_id ? [{ id: user.organization_id, name: user.organization_name || 'Current Organization' }] : []);
+      setOrgs(fetchedOrgs);
       if (b.status === 'fulfilled' && b.value?.data?.items) setBrands(b.value.data.items);
       if (g.status === 'fulfilled' && g.value?.data?.items) setGenerics(g.value.data.items);
       if (df.status === 'fulfilled' && df.value?.data?.items) setDosageForms(df.value.data.items);
@@ -115,8 +114,9 @@ function ProductsPage() {
 
   function openCreate() {
     setEditing(null);
+    const defaultOrg = user?.organization_id || (orgs[0]?.id ?? '');
     setForm({
-      organizationId: user?.organization_id || (orgs[0]?.id ?? ''),
+      organizationId: defaultOrg ? String(defaultOrg) : '',
       status: 'active',
       prescriptionClassification: 'prescription',
       controlledClassification: 'none',
@@ -306,9 +306,9 @@ function ProductsPage() {
                 <legend className="font-semibold text-slate-800 text-sm">Basic Identity</legend>
                 <div className="mt-2 grid grid-cols-2 gap-4">
                   {!editing && (
-                    <select value={form.organizationId ?? ''} onChange={(e) => setForm({ ...form, organizationId: e.target.value })} className="rounded-lg border border-slate-300 px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none">
+                    <select value={form.organizationId ? String(form.organizationId) : ''} onChange={(e) => setForm({ ...form, organizationId: e.target.value })} className="rounded-lg border border-slate-300 px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none">
                       <option value="">Organization…</option>
-                      {orgs.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
+                      {orgs.map((o) => <option key={o.id} value={String(o.id)}>{o.name}</option>)}
                     </select>
                   )}
                   <input placeholder="Name *" value={form.name ?? ''} onChange={(e) => setForm({ ...form, name: e.target.value })} className="rounded-lg border border-slate-300 px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none" />

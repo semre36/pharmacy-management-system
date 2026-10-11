@@ -30,13 +30,17 @@ async function list(userId) {
   const rows = await organizationRepository.findAll();
   if (!userId) return rows;
   const scope = await authorizationService.getUserScope(userId);
-  return rows.filter((row) => authorizationService.canAccessOrganization(scope, row.id));
+  return rows.filter((row) => authorizationService.canAccessOrganization(scope, row.id) || scope.affiliatedOrgIds?.has(row.id));
 }
 
 async function getById(id, userId) {
   const org = await organizationRepository.findById(id);
   if (!org) throw notFound();
-  if (userId) await authorizationService.assertOrganizationAccess(userId, org.id);
+  if (userId) {
+    const scope = await authorizationService.getUserScope(userId);
+    const allowed = authorizationService.canAccessOrganization(scope, org.id) || scope.affiliatedOrgIds?.has(org.id);
+    if (!allowed) throw new AppError('You do not have access to this scope.', { statusCode: 403, code: 'FORBIDDEN' });
+  }
   return org;
 }
 

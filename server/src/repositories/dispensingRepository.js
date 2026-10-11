@@ -300,6 +300,14 @@ export const dispensingRepository = {
       setClauses.push('cancelled_reason = ?');
       params.push(fields.cancelledReason);
     }
+    if (fields.paymentStatus !== undefined) {
+      setClauses.push('payment_status = ?');
+      params.push(fields.paymentStatus);
+    }
+    if (fields.paidAmount !== undefined) {
+      setClauses.push('paid_amount = ?');
+      params.push(fields.paidAmount);
+    }
 
     params.push(id);
     await runner.query(

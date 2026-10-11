@@ -75,8 +75,8 @@ export default function StockTransferCreatePage() {
     async function loadBranches() {
       try {
         const res = await branchesApi.list({ organizationId, status: 'active', limit: 100 });
-        const branchList = res.data?.items || [];
-        setBranches(branchList);
+        const branchList = res.data?.branches || res.data?.items || (Array.isArray(res.data) ? res.data : []);
+        setBranches(Array.isArray(branchList) ? branchList : []);
         if (branchList.length > 0) {
           setSourceBranchId(String(branchList[0].id));
           if (branchList.length > 1) {
@@ -106,8 +106,8 @@ export default function StockTransferCreatePage() {
     async function loadSourceWarehouses() {
       try {
         const res = await warehousesApi.list({ branchId: sourceBranchId, status: 'active', limit: 100 });
-        const whList = res.data?.items || [];
-        setSourceWarehouses(whList);
+        const whList = res.data?.warehouses || res.data?.items || (Array.isArray(res.data) ? res.data : []);
+        setSourceWarehouses(Array.isArray(whList) ? whList : []);
         if (whList.length > 0) {
           setSourceWarehouseId(String(whList[0].id));
         } else {
@@ -131,8 +131,8 @@ export default function StockTransferCreatePage() {
     async function loadDestWarehouses() {
       try {
         const res = await warehousesApi.list({ branchId: destinationBranchId, status: 'active', limit: 100 });
-        const whList = res.data?.items || [];
-        setDestWarehouses(whList);
+        const whList = res.data?.warehouses || res.data?.items || (Array.isArray(res.data) ? res.data : []);
+        setDestWarehouses(Array.isArray(whList) ? whList : []);
         if (whList.length > 0) {
           // If source and dest are same branch, default to a different warehouse if available
           const diffWh = whList.find((w) => String(w.id) !== sourceWarehouseId);

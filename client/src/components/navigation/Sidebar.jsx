@@ -16,6 +16,7 @@ import {
   ChevronDownIcon,
   PillCrossLogo,
   ClinicalIcon,
+  CheckCircleIcon,
 } from '../common/Icons.jsx';
 
 export default function Sidebar({ isOpen, onClose }) {
@@ -24,17 +25,10 @@ export default function Sidebar({ isOpen, onClose }) {
 
   // Role detection
   const roles = user?.roles?.map((r) => r.code || r.name) || [];
-  const isAdmin = roles.includes('SYSTEM_ADMINISTRATOR') || roles.includes('System Administrator') || user?.permissions?.includes('*');
+  const isAdmin = roles.includes('SYSTEM_ADMINISTRATOR') || roles.includes('System Administrator');
   const isManager = roles.includes('BRANCH_MANAGER') || roles.includes('Branch Manager');
-  const isPharmacist = roles.includes('PHARMACIST') || roles.includes('Pharmacist');
-  const isTech = roles.includes('PHARMACY_TECHNICIAN') || roles.includes('Pharmacy Technician');
-  const isCashier = roles.includes('CASHIER') || roles.includes('Sales / Cashier');
-  const isStorekeeper = roles.includes('STOREKEEPER') || roles.includes('Warehouse / Storekeeper');
-  const isProcurement = roles.includes('PROCUREMENT_OFFICER') || roles.includes('Procurement Officer');
-  const isFinance = roles.includes('FINANCE_USER') || roles.includes('Finance User');
-  const isReporting = roles.includes('MANAGEMENT_REPORTING') || roles.includes('Management / Reporting User');
 
-  const hasPerm = (p) => user?.permissions?.includes('*') || user?.permissions?.includes(p);
+  const hasPerm = (p) => isAdmin || (Array.isArray(user?.permissions) && user.permissions.includes(p));
 
   // Accordion state - keep admin default true or if matched
   const [openSections, setOpenSections] = useState({
@@ -51,43 +45,61 @@ export default function Sidebar({ isOpen, onClose }) {
     setOpenSections((prev) => ({ ...prev, [section]: !prev[section] }));
   };
 
-  // Detailed capability detection
-  const canPos = isAdmin || isCashier || hasPerm('sale.create');
-  const canSalesHistory = isAdmin || isManager || isCashier || isReporting || isFinance || hasPerm('sale.view');
-  const canCustomerReturns = isAdmin || isManager || isCashier || isFinance || hasPerm('customer_return.view');
+  // Detailed capability detection based strictly on permissions
+  const canPos = hasPerm('sale.create') || hasPerm('pos.view');
+  const canSalesHistory = hasPerm('sale.view');
+  const canCustomerReturns = hasPerm('customer_return.view');
 
-  const canPurchaseOrders = isAdmin || isManager || isProcurement || isReporting || isFinance || hasPerm('purchase_order.view');
-  const canGoodsReceipts = isAdmin || isManager || isStorekeeper || isProcurement || hasPerm('goods_receipt.view');
-  const canSupplierReturns = isAdmin || isManager || isStorekeeper || isProcurement || hasPerm('supplier_return.view');
+  const canPurchaseOrders = hasPerm('purchase_order.view');
+  const canGoodsReceipts = hasPerm('goods_receipt.view');
+  const canSupplierReturns = hasPerm('supplier_return.view');
 
-  const canStockOverview = isAdmin || isManager || isStorekeeper || isPharmacist || isTech || isReporting || hasPerm('inventory.view');
-  const canBatches = isAdmin || isManager || isStorekeeper || isPharmacist || hasPerm('batch.view');
-  const canStockCounts = isAdmin || isManager || isStorekeeper || hasPerm('stock_count.view');
-  const canStockTransfers = isAdmin || isManager || isStorekeeper || hasPerm('stock_transfer.view');
-  const canExpiry = isAdmin || isManager || isPharmacist || isTech || isStorekeeper || hasPerm('expiry.view');
-  const canQuarantine = isAdmin || isManager || isPharmacist || isStorekeeper || hasPerm('quarantine.view');
-  const canRecalls = isAdmin || isManager || isPharmacist || isStorekeeper || hasPerm('recall.view');
-  const canMovements = isAdmin || isManager || isStorekeeper || hasPerm('stock_movement.view');
+  const canStockOverview = hasPerm('inventory.view');
+  const canBatches = hasPerm('batch.view');
+  const canStockCounts = hasPerm('stock_count.view');
+  const canStockTransfers = hasPerm('stock_transfer.view');
+  const canExpiry = hasPerm('expiry.view');
+  const canQuarantine = hasPerm('quarantine.view');
+  const canRecalls = hasPerm('recall.view');
+  const canMovements = hasPerm('stock_movement.view');
 
-  const canPrescriptions = isAdmin || isManager || isPharmacist || isTech || hasPerm('prescription.view');
-  const canDispensings = isAdmin || isManager || isPharmacist || isTech || hasPerm('dispensing.view');
-  const canPatients = isAdmin || isManager || isPharmacist || isTech || hasPerm('patient.view');
-  const canPrescribers = isAdmin || isManager || isPharmacist || isTech || hasPerm('prescriber.view');
+  const canPrescriptions = hasPerm('prescription.view');
+  const canDispensings = hasPerm('dispensing.view');
+  const canPatients = hasPerm('patient.view');
+  const canPrescribers = hasPerm('prescriber.view');
 
-  const canPayments = isAdmin || isManager || isFinance || isCashier || isReporting || hasPerm('payment.view');
-  const canReceivables = isAdmin || isManager || isFinance || hasPerm('receivable.view');
+  const canPayments = hasPerm('payment.view');
+  const canReceivables = hasPerm('receivable.view');
 
-  // Check section visibility based on roles or granular permissions
   const canSeeSales = canPos || canSalesHistory || canCustomerReturns;
   const canSeePurchases = canPurchaseOrders || canGoodsReceipts || canSupplierReturns;
   const canSeeInventory = canStockOverview || canBatches || canStockCounts || canStockTransfers || canExpiry || canQuarantine || canRecalls || canMovements;
   const canSeeClinical = canPrescriptions || canDispensings || canPatients || canPrescribers;
   const canSeeFinance = canPayments || canReceivables;
-  const canSeeMasterData = isAdmin || isManager || isProcurement || isPharmacist || hasPerm('product.view');
-  const canSeeAdmin = isAdmin || isManager || hasPerm('branch.view') || hasPerm('user.view') || hasPerm('role.view') || hasPerm('warehouse.view');
-  const canSeeReports = isAdmin || isManager || isFinance || isReporting || hasPerm('report.sales.view') || hasPerm('report.dashboard.view');
-  const canSeeCustomers = isAdmin || isManager || isCashier || isFinance || hasPerm('customer.view');
-  const canSeeSuppliers = isAdmin || isManager || isProcurement || isFinance || hasPerm('supplier.view');
+
+  const canProducts = hasPerm('product.view');
+  const canBrands = hasPerm('brand.view');
+  const canGenerics = hasPerm('generic.view');
+  const canDosageForms = hasPerm('dosage_form.view');
+  const canCategories = hasPerm('category.view');
+  const canUnits = hasPerm('unit.view');
+  const canSeeMasterData = canProducts || canBrands || canGenerics || canDosageForms || canCategories || canUnits;
+
+  const canUsers = hasPerm('user.view');
+  const canRoles = hasPerm('role.view');
+  const canOrganizations = hasPerm('organization.view');
+  const canBranches = hasPerm('branch.view');
+  const canWarehouses = hasPerm('warehouse.view');
+  const canStorageLocations = hasPerm('storage_location.view');
+  const canApprovals = hasPerm('approval.view');
+  const canAudit = hasPerm('audit.view');
+  const canDataExchange = hasPerm('data.import.view') || hasPerm('data.export.view');
+
+  // Administration is strictly for System Administrators (managers and staff do not administer system attributes)
+  const canSeeAdmin = isAdmin || (!isManager && (canUsers || canRoles || canOrganizations || canBranches));
+  const canSeeReports = hasPerm('report.sales.view') || hasPerm('report.dashboard.view') || hasPerm('report.inventory.view') || hasPerm('report.financial.view') || hasPerm('report.procurement.view') || hasPerm('report.dispensing.view');
+  const canSeeCustomers = hasPerm('customer.view');
+  const canSeeSuppliers = hasPerm('supplier.view');
 
   const linkClass = ({ isActive }) =>
     `flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm transition-colors duration-150 select-none ${
@@ -271,6 +283,14 @@ export default function Sidebar({ isOpen, onClose }) {
           </div>
         )}
 
+        {/* Approvals (Operational for Managers & Supervisors) */}
+        {canApprovals && (
+          <NavLink to="/approvals" className={linkClass}>
+            <CheckCircleIcon className="w-5 h-5 text-current" />
+            <span>Approvals</span>
+          </NavLink>
+        )}
+
         {/* Reports & Analytics */}
         {canSeeReports && (
           <NavLink to="/reports" className={linkClass}>
@@ -294,12 +314,12 @@ export default function Sidebar({ isOpen, onClose }) {
             </button>
             {openSections.masterData && (
               <div className="ml-7 pl-3 border-l-2 border-slate-100 my-1 space-y-0.5">
-                <NavLink to="/master-data/products" className={subLinkClass}>Products Catalog</NavLink>
-                <NavLink to="/master-data/brands" className={subLinkClass}>Brands</NavLink>
-                <NavLink to="/master-data/generics" className={subLinkClass}>Generics</NavLink>
-                <NavLink to="/master-data/dosage-forms" className={subLinkClass}>Dosage Forms</NavLink>
-                <NavLink to="/master-data/categories" className={subLinkClass}>Categories</NavLink>
-                <NavLink to="/master-data/units" className={subLinkClass}>Units & Packaging</NavLink>
+                {canProducts && <NavLink to="/master-data/products" className={subLinkClass}>Products Catalog</NavLink>}
+                {canBrands && <NavLink to="/master-data/brands" className={subLinkClass}>Brands</NavLink>}
+                {canGenerics && <NavLink to="/master-data/generics" className={subLinkClass}>Generics</NavLink>}
+                {canDosageForms && <NavLink to="/master-data/dosage-forms" className={subLinkClass}>Dosage Forms</NavLink>}
+                {canCategories && <NavLink to="/master-data/categories" className={subLinkClass}>Categories</NavLink>}
+                {canUnits && <NavLink to="/master-data/units" className={subLinkClass}>Units & Packaging</NavLink>}
               </div>
             )}
           </div>
@@ -320,31 +340,28 @@ export default function Sidebar({ isOpen, onClose }) {
             </button>
             {openSections.admin && (
               <div className="ml-7 pl-3 border-l-2 border-slate-100 my-1 space-y-0.5">
-                {(isAdmin || isManager || hasPerm('user.view')) && (
+                {canUsers && (
                   <NavLink to="/administration/users" className={subLinkClass}>Users</NavLink>
                 )}
-                {(isAdmin || isManager || hasPerm('role.view')) && (
+                {canRoles && (
                   <NavLink to="/administration/roles" className={subLinkClass}>Roles</NavLink>
                 )}
-                {(isAdmin || isManager || hasPerm('organization.view')) && (
+                {canOrganizations && (
                   <NavLink to="/administration/organizations" className={subLinkClass}>Organizations</NavLink>
                 )}
-                {(isAdmin || isManager || hasPerm('branch.view')) && (
+                {canBranches && (
                   <NavLink to="/administration/branches" className={subLinkClass}>Branches</NavLink>
                 )}
-                {(isAdmin || isManager || hasPerm('warehouse.view')) && (
+                {canWarehouses && (
                   <NavLink to="/administration/warehouses" className={subLinkClass}>Warehouses</NavLink>
                 )}
-                {(isAdmin || isManager || hasPerm('storage_location.view')) && (
+                {canStorageLocations && (
                   <NavLink to="/administration/storage-locations" className={subLinkClass}>Storage Locations</NavLink>
                 )}
-                {(isAdmin || isManager || hasPerm('approval.view')) && (
-                  <NavLink to="/approvals" className={subLinkClass}>Approvals</NavLink>
-                )}
-                {(isAdmin || isManager || hasPerm('audit.view')) && (
+                {canAudit && (
                   <NavLink to="/administration/audit-logs" className={subLinkClass}>Audit Trail</NavLink>
                 )}
-                {(isAdmin || isManager || hasPerm('data.import.view')) && (
+                {canDataExchange && (
                   <NavLink to="/import-export" className={subLinkClass}>Data Import / Export</NavLink>
                 )}
               </div>

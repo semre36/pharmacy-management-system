@@ -12,7 +12,6 @@ export default function CustomerReturnsPage() {
   const { user, can } = useAuth();
   const hasPerm = (p) =>
     (typeof can === 'function' && can(p)) ||
-    user?.permissions?.includes('*') ||
     (Array.isArray(user?.permissions) && user.permissions.includes(p));
   const canViewReturns = hasPerm('customer_return.view');
 

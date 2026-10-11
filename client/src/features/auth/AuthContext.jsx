@@ -4,8 +4,6 @@ import * as authApi from './authApi.js';
 
 export const AuthContext = createContext(null);
 
-
-
 /**
  * Authentication provider.
  * The backend is authoritative: on mount we ask /api/auth/me whether a
@@ -46,16 +44,25 @@ export function AuthProvider({ children }) {
     }
   }, []);
 
+  const switchBranchContext = useCallback(async (branchId) => {
+    const res = await authApi.switchContext(branchId);
+    setUser(res.data.user);
+    return res.data.user;
+  }, []);
+
   const can = useCallback(
-    (permission) =>
-      user?.permissions?.includes('*') ||
-      (Array.isArray(user?.permissions) && user.permissions.includes(permission)),
+    (permission) => {
+      if (!user) return false;
+      const isAdmin = user.roles?.some((r) => r.code === 'SYSTEM_ADMINISTRATOR');
+      if (isAdmin) return true;
+      return Array.isArray(user.permissions) && user.permissions.includes(permission);
+    },
     [user]
   );
 
   const value = useMemo(
-    () => ({ status, user, login, logout, refresh, can }),
-    [status, user, login, logout, refresh, can]
+    () => ({ status, user, login, logout, refresh, switchBranchContext, can }),
+    [status, user, login, logout, refresh, switchBranchContext, can]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

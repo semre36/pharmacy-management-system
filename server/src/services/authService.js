@@ -41,11 +41,12 @@ function toSafeUser(user) {
 }
 
 /** Safe user plus current effective authorization info (for /auth/me). */
-async function toSafeUserWithAuthorization(user) {
-  const [roles, permissions, [scopesRows]] = await Promise.all([
+export async function toSafeUserWithAuthorization(user, explicitBranchId = null) {
+  const pool = getPool();
+  const [roles, permissions, [scopesRows], scope] = await Promise.all([
     authorizationService.getUserRoles(user.id),
     authorizationService.getUserPermissions(user.id),
-    getPool().query(
+    pool.query(
       `SELECT us.scope_type, us.organization_id, us.branch_id, us.warehouse_id,
               o.name as organization_name, b.name as branch_name, w.name as warehouse_name
        FROM user_scopes us
@@ -55,12 +56,77 @@ async function toSafeUserWithAuthorization(user) {
        WHERE us.user_id = ?`,
       [user.id]
     ).catch(() => [[]]),
+    authorizationService.getUserScope(user.id),
   ]);
 
-  const activeOrgId = scopesRows?.find((s) => s.organization_id)?.organization_id || (await resolveUserOrgId(user.id));
-  const activeBranchId = scopesRows?.find((s) => s.branch_id)?.branch_id || null;
-  const activeOrgName = scopesRows?.find((s) => s.organization_name)?.organization_name || 'EthioCodes Central Pharmacy';
-  const activeBranchName = scopesRows?.find((s) => s.branch_name)?.branch_name || 'Piassa Main Branch';
+  // Determine authorized available branches
+  let availableBranches = [];
+  if (scope.organizationIds.size > 0) {
+    const orgArr = [...scope.organizationIds];
+    const [bRows] = await pool.query(
+      `SELECT b.id, b.name, b.code, b.organization_id, o.name AS organization_name
+       FROM branches b
+       JOIN organizations o ON o.id = b.organization_id
+       WHERE b.organization_id IN (${orgArr.map(() => '?').join(',')}) AND b.status = 'active'
+       ORDER BY b.name ASC`,
+      orgArr
+    ).catch(() => [[]]);
+    availableBranches = bRows;
+  } else if (scope.branchIds.size > 0) {
+    const brArr = [...scope.branchIds];
+    const [bRows] = await pool.query(
+      `SELECT b.id, b.name, b.code, b.organization_id, o.name AS organization_name
+       FROM branches b
+       JOIN organizations o ON o.id = b.organization_id
+       WHERE b.id IN (${brArr.map(() => '?').join(',')}) AND b.status = 'active'
+       ORDER BY b.name ASC`,
+      brArr
+    ).catch(() => [[]]);
+    availableBranches = bRows;
+  }
+
+  let activeBranchId = null;
+  let activeBranchName = null;
+  let activeOrgId = null;
+  let activeOrgName = null;
+
+  // 1. Explicit requested branch
+  if (explicitBranchId !== null && explicitBranchId !== undefined) {
+    const foundBranch = availableBranches.find((b) => Number(b.id) === Number(explicitBranchId));
+    if (foundBranch) {
+      activeBranchId = foundBranch.id;
+      activeBranchName = foundBranch.name;
+      activeOrgId = foundBranch.organization_id;
+      activeOrgName = foundBranch.organization_name;
+    }
+  }
+
+  // 2. Assigned branch scope fallback
+  if (!activeBranchId) {
+    const assignedBranchScope = scopesRows?.find((s) => s.branch_id);
+    if (assignedBranchScope) {
+      activeBranchId = assignedBranchScope.branch_id;
+      activeBranchName = assignedBranchScope.branch_name;
+      activeOrgId = assignedBranchScope.organization_id;
+      activeOrgName = assignedBranchScope.organization_name;
+    } else if (availableBranches.length > 0) {
+      // Organization-scoped user default branch
+      const firstBranch = availableBranches[0];
+      activeBranchId = firstBranch.id;
+      activeBranchName = firstBranch.name;
+      activeOrgId = firstBranch.organization_id;
+      activeOrgName = firstBranch.organization_name;
+    }
+  }
+
+  // 3. Resolve active organization if still missing
+  if (!activeOrgId) {
+    activeOrgId = scopesRows?.find((s) => s.organization_id)?.organization_id || (await resolveUserOrgId(user.id));
+    if (activeOrgId) {
+      const [orgRow] = await pool.query('SELECT name FROM organizations WHERE id = ? LIMIT 1', [activeOrgId]).catch(() => [[]]);
+      activeOrgName = orgRow[0]?.name || null;
+    }
+  }
 
   return {
     ...toSafeUser(user),
@@ -70,6 +136,7 @@ async function toSafeUserWithAuthorization(user) {
     branch_id: activeBranchId,
     organization_name: activeOrgName,
     branch_name: activeBranchName,
+    available_branches: availableBranches,
     scopes: scopesRows || [],
   };
 }
@@ -88,16 +155,17 @@ async function login({ email, password }, ipAddress = null) {
       organizationId: orgId,
       action: 'auth.failed_login',
       resourceType: 'auth',
+      resourceId: null,
       outcome: 'failure',
-      reason: 'Invalid credentials: unknown user email',
-      details: { attemptedEmail: email ? String(email).trim() : null },
+      reason: 'User not found',
+      details: { attemptedEmail: email },
       ipAddress,
     }).catch(() => {});
     throw invalid();
   }
 
-  const passwordOk = await bcrypt.compare(password, user.password_hash);
-  if (!passwordOk) {
+  const ok = await bcrypt.compare(password, user.password_hash);
+  if (!ok) {
     const orgId = await resolveUserOrgId(user.id);
     await auditService.log({
       organizationId: orgId,
@@ -106,17 +174,17 @@ async function login({ email, password }, ipAddress = null) {
       resourceType: 'auth',
       resourceId: user.id,
       outcome: 'failure',
-      reason: 'Invalid credentials: password mismatch',
-      details: { attemptedEmail: user.email },
+      reason: 'Invalid password',
+      details: { attemptedEmail: email },
       ipAddress,
     }).catch(() => {});
 
-    await notificationService.notifyUsers({
-      userIds: [user.id],
+    await notificationService.notifyByPermission({
       organizationId: orgId,
+      permission: 'user.view',
       type: 'security_alert',
       title: 'Failed Login Attempt',
-      message: 'A failed login attempt was detected on your account.',
+      message: `Failed login attempt recorded for user account '${user.email}'.`,
       severity: 'danger',
       resourceType: 'auth',
       resourceId: user.id,
@@ -144,11 +212,14 @@ async function login({ email, password }, ipAddress = null) {
     });
   }
 
-  const token = jwt.sign({ sub: user.id }, env.auth.jwtSecret, {
-    expiresIn: env.auth.jwtExpiresIn,
-  });
+  const safeUser = await toSafeUserWithAuthorization(user);
+  const token = jwt.sign(
+    { sub: user.id, branchId: safeUser.branch_id },
+    env.auth.jwtSecret,
+    { expiresIn: env.auth.jwtExpiresIn }
+  );
 
-  const orgId = await resolveUserOrgId(user.id);
+  const orgId = safeUser.organization_id || (await resolveUserOrgId(user.id));
   await auditService.log({
     organizationId: orgId,
     actorUserId: user.id,
@@ -160,7 +231,7 @@ async function login({ email, password }, ipAddress = null) {
     ipAddress,
   }).catch(() => {});
 
-  return { user: await toSafeUserWithAuthorization(user), token };
+  return { user: safeUser, token };
 }
 
 async function getUserByToken(token) {
@@ -185,7 +256,64 @@ async function getUserByToken(token) {
     });
   }
 
-  return toSafeUserWithAuthorization(user);
+  const selectedBranchId = payload.branchId !== undefined ? payload.branchId : null;
+  return toSafeUserWithAuthorization(user, selectedBranchId);
+}
+
+async function setActiveContext(userId, targetBranchId) {
+  const user = await authRepository.findById(userId);
+  if (!user || user.status !== 'active') {
+    throw new AuthenticationError('Invalid user state', 'AUTHENTICATION_INVALID');
+  }
+
+  const scope = await authorizationService.getUserScope(userId);
+  const pool = getPool();
+
+  if (targetBranchId !== null && targetBranchId !== undefined) {
+    const numBranchId = Number(targetBranchId);
+    if (!Number.isInteger(numBranchId) || numBranchId <= 0) {
+      throw new AppError('Valid branchId is required', { statusCode: 400, code: 'VALIDATION_FAILED' });
+    }
+
+    const [bRows] = await pool.query(
+      `SELECT b.id, b.name, b.organization_id, b.status, o.name AS organization_name
+       FROM branches b
+       JOIN organizations o ON o.id = b.organization_id
+       WHERE b.id = ? LIMIT 1`,
+      [numBranchId]
+    );
+    const branch = bRows[0];
+    if (!branch || branch.status !== 'active') {
+      throw new AppError('Branch not found or inactive', { statusCode: 404, code: 'BRANCH_NOT_FOUND' });
+    }
+
+    // Verify authorized access to branch
+    const hasBranchAccess = scope.organizationIds.has(branch.organization_id) || scope.branchIds.has(branch.id);
+    if (!hasBranchAccess) {
+      throw new AppError('You do not have access to this branch context', { statusCode: 403, code: 'FORBIDDEN' });
+    }
+
+    const token = jwt.sign(
+      { sub: userId, branchId: branch.id },
+      env.auth.jwtSecret,
+      { expiresIn: env.auth.jwtExpiresIn }
+    );
+    const updatedUser = await toSafeUserWithAuthorization(user, branch.id);
+    return { user: updatedUser, token };
+  }
+
+  // Clear explicit branch selection back to organization scope (if org-scoped)
+  if (scope.organizationIds.size === 0) {
+    throw new AppError('Branch-scoped users cannot clear branch context', { statusCode: 403, code: 'FORBIDDEN' });
+  }
+
+  const token = jwt.sign(
+    { sub: userId, branchId: null },
+    env.auth.jwtSecret,
+    { expiresIn: env.auth.jwtExpiresIn }
+  );
+  const updatedUser = await toSafeUserWithAuthorization(user, null);
+  return { user: updatedUser, token };
 }
 
 async function updateProfile(userId, { name }) {
@@ -219,4 +347,12 @@ async function changePassword(userId, { currentPassword, newPassword }) {
   return { success: true, message: 'Password updated successfully' };
 }
 
-export default { login, getUserByToken, toSafeUser, updateProfile, changePassword };
+export default {
+  login,
+  getUserByToken,
+  toSafeUser,
+  toSafeUserWithAuthorization,
+  setActiveContext,
+  updateProfile,
+  changePassword,
+};

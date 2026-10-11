@@ -19,3 +19,7 @@ export function updateProfile(data) {
 export function changePassword(data) {
   return apiClient.post('/auth/change-password', data);
 }
+
+export function switchContext(branchId) {
+  return apiClient.post('/auth/context', { branchId });
+}

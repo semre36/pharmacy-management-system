@@ -190,13 +190,13 @@ export async function seedFullDemo() {
   // Sync robust role permissions so no authorized actor gets 'You do not have permission'
   const rolePermMap = {
     BRANCH_MANAGER: [
-      'approval.%', 'audit.%', 'batch.%', 'branch.%', 'customer.%', 'customer_return.%',
+      'approval.%', 'audit.%', 'batch.%', 'customer.%', 'customer_return.%',
       'dispensing.%', 'expiry.%', 'goods_receipt.%', 'inventory.%', 'notification.%',
-      'organization.%', 'patient.%', 'payment.%', 'prescriber.%', 'prescription.%',
+      'patient.%', 'payment.%', 'prescriber.%', 'prescription.%',
       'product.%', 'purchase_order.%', 'quarantine.%', 'recall.%', 'receivable.%',
       'report.%', 'sale.%', 'search.%', 'stock_count.%', 'stock_movement.%',
-      'stock_transfer.%', 'storage_location.%', 'supplier.%', 'supplier_return.%',
-      'user.view', 'warehouse.view', 'data.export.%', 'data.import.%',
+      'stock_transfer.%', 'supplier.%', 'supplier_return.%',
+      'branch.view', 'warehouse.view', 'storage_location.view', 'data.export.%',
       'brand.%', 'generic.%', 'dosage_form.%', 'route.%', 'category.%',
       'therapeutic_category.%', 'manufacturer.%', 'active_ingredient.%', 'unit.%'
     ],
@@ -267,30 +267,87 @@ export async function seedFullDemo() {
     }
   }
 
-  // 7. Units of Measure
-  async function getOrCreateUnit(name, code) {
-    const [rows] = await pool.query('SELECT id FROM units WHERE organization_id = ? AND code = ? LIMIT 1', [orgId, code]);
+  // 7. Master Data & Units of Measure
+  async function getOrCreateMaster(table, name, code, extra = {}) {
+    const [rows] = await pool.query(`SELECT id FROM ${table} WHERE organization_id = ? AND code = ? LIMIT 1`, [orgId, code]);
     if (rows.length > 0) return rows[0].id;
-    const [res] = await pool.query('INSERT INTO units (organization_id, name, code, status) VALUES (?, ?, ?, "active")', [
-      orgId,
-      name,
-      code,
-    ]);
+    const cols = ['organization_id', 'name', 'code', 'status', ...Object.keys(extra)];
+    const vals = [orgId, name, code, 'active', ...Object.values(extra)];
+    const [res] = await pool.query(
+      `INSERT INTO ${table} (${cols.join(', ')}) VALUES (${cols.map(() => '?').join(', ')})`,
+      vals
+    );
     return res.insertId;
   }
 
-  const uTab = await getOrCreateUnit('Tablet', 'TAB');
-  const uCap = await getOrCreateUnit('Capsule', 'CAP');
-  const uBtl = await getOrCreateUnit('Bottle', 'BTL');
+  // Brands
+  const bPanadol = await getOrCreateMaster('brands', 'Panadol', 'PANADOL');
+  const bAmoxil = await getOrCreateMaster('brands', 'Amoxil', 'AMOXIL');
+  const bZyrtec = await getOrCreateMaster('brands', 'Zyrtec', 'ZYRTEC');
+  const bPrilosec = await getOrCreateMaster('brands', 'Prilosec', 'PRILOSEC');
+  const bZithromax = await getOrCreateMaster('brands', 'Zithromax', 'ZITHROMAX');
+  const bLantus = await getOrCreateMaster('brands', 'Lantus', 'LANTUS');
+  const bAugmentin = await getOrCreateMaster('brands', 'Augmentin', 'AUGMENTIN');
+
+  // Generics
+  const gPara = await getOrCreateMaster('generics', 'Paracetamol', 'PARA');
+  const gAmox = await getOrCreateMaster('generics', 'Amoxicillin', 'AMOX');
+  const gCetir = await getOrCreateMaster('generics', 'Cetirizine', 'CETIR');
+  const gOmep = await getOrCreateMaster('generics', 'Omeprazole', 'OMEP');
+  const gAzith = await getOrCreateMaster('generics', 'Azithromycin', 'AZITH');
+  const gInsGlar = await getOrCreateMaster('generics', 'Insulin Glargine', 'INS-GLAR');
+  const gMetron = await getOrCreateMaster('generics', 'Metronidazole', 'METRON');
+
+  // Dosage Forms
+  const dfTab = await getOrCreateMaster('dosage_forms', 'Tablet', 'TAB');
+  const dfCap = await getOrCreateMaster('dosage_forms', 'Capsule', 'CAP');
+  const dfSyr = await getOrCreateMaster('dosage_forms', 'Syrup', 'SYR');
+  const dfInj = await getOrCreateMaster('dosage_forms', 'Injection', 'INJ');
+  const dfSusp = await getOrCreateMaster('dosage_forms', 'Suspension', 'SUSP');
+  const dfCream = await getOrCreateMaster('dosage_forms', 'Cream', 'CREAM');
+
+  // Routes of Administration
+  const rOral = await getOrCreateMaster('routes', 'Oral', 'ORAL');
+  const rIV = await getOrCreateMaster('routes', 'Intravenous', 'IV');
+  const rSubcut = await getOrCreateMaster('routes', 'Subcutaneous', 'SC');
+  const rTopical = await getOrCreateMaster('routes', 'Topical', 'TOPICAL');
+
+  // Categories
+  const cAnalg = await getOrCreateMaster('categories', 'Analgesics & Antipyretics', 'ANALG');
+  const cAntib = await getOrCreateMaster('categories', 'Antibiotics & Antimicrobials', 'ANTIB');
+  const cAntih = await getOrCreateMaster('categories', 'Antihistamines & Allergy', 'ANTIH');
+  const cGastro = await getOrCreateMaster('categories', 'Gastrointestinal & Antacids', 'GASTRO');
+  const cEndo = await getOrCreateMaster('categories', 'Endocrine & Diabetes', 'ENDO');
+
+  // Therapeutic Categories
+  const tcPain = await getOrCreateMaster('therapeutic_categories', 'Pain & Fever Management', 'PAIN');
+  const tcInf = await getOrCreateMaster('therapeutic_categories', 'Infectious Diseases', 'INF-DIS');
+  const tcAllergy = await getOrCreateMaster('therapeutic_categories', 'Allergy & Immunology', 'ALLERGY');
+  const tcAcid = await getOrCreateMaster('therapeutic_categories', 'Acid Peptic Disorders', 'ACID-DIS');
+  const tcDiab = await getOrCreateMaster('therapeutic_categories', 'Diabetes Mellitus', 'DIABETES');
+
+  // Manufacturers
+  const mCadila = await getOrCreateMaster('manufacturers', 'Cadila Pharmaceuticals', 'CADILA', { country_of_origin: 'India' });
+  const mEpharm = await getOrCreateMaster('manufacturers', 'Ethiopian Pharmaceuticals Manufacturing (EPHARM)', 'EPHARM', { country_of_origin: 'Ethiopia' });
+  const mSanofi = await getOrCreateMaster('manufacturers', 'Sanofi-Aventis', 'SANOFI', { country_of_origin: 'France' });
+  const mPfizer = await getOrCreateMaster('manufacturers', 'Pfizer Inc.', 'PFIZER', { country_of_origin: 'USA' });
+  const mGSK = await getOrCreateMaster('manufacturers', 'GlaxoSmithKline (GSK)', 'GSK', { country_of_origin: 'UK' });
+
+  // Units
+  const uTab = await getOrCreateMaster('units', 'Tablet', 'TAB');
+  const uCap = await getOrCreateMaster('units', 'Capsule', 'CAP');
+  const uBtl = await getOrCreateMaster('units', 'Bottle', 'BTL');
+  const uVial = await getOrCreateMaster('units', 'Vial', 'VIAL');
+  const uBox = await getOrCreateMaster('units', 'Box', 'BOX');
 
   // 8. Products
   const productsData = [
-    { code: 'PARACET-500', name: 'Paracetamol 500mg', barcode: '8901112223331', classification: 'otc', price: 20.0, unitId: uTab },
-    { code: 'AMOX-250', name: 'Amoxicillin 250mg', barcode: '8901112223332', classification: 'prescription', price: 45.0, unitId: uCap },
-    { code: 'CETIR-10', name: 'Cetirizine 10mg', barcode: '8901112223333', classification: 'otc', price: 15.0, unitId: uTab },
-    { code: 'OMEP-20', name: 'Omeprazole 20mg', barcode: '8901112223334', classification: 'prescription', price: 60.0, unitId: uCap },
-    { code: 'AZITH-500', name: 'Azithromycin 500mg', barcode: '8901112223335', classification: 'prescription', price: 120.0, unitId: uTab },
-    { code: 'INS-GLAR', name: 'Insulin Glargine 100IU', barcode: '8901112223336', classification: 'prescription', price: 850.0, unitId: uBtl },
+    { code: 'PARACET-500', name: 'Paracetamol 500mg', barcode: '8901112223331', classification: 'otc', price: 20.0, unitId: uTab, brandId: bPanadol, genericId: gPara, dosageFormId: dfTab, routeId: rOral, categoryId: cAnalg, therapeuticCategoryId: tcPain, manufacturerId: mCadila },
+    { code: 'AMOX-250', name: 'Amoxicillin 250mg', barcode: '8901112223332', classification: 'prescription', price: 45.0, unitId: uCap, brandId: bAmoxil, genericId: gAmox, dosageFormId: dfCap, routeId: rOral, categoryId: cAntib, therapeuticCategoryId: tcInf, manufacturerId: mEpharm },
+    { code: 'CETIR-10', name: 'Cetirizine 10mg', barcode: '8901112223333', classification: 'otc', price: 15.0, unitId: uTab, brandId: bZyrtec, genericId: gCetir, dosageFormId: dfTab, routeId: rOral, categoryId: cAntih, therapeuticCategoryId: tcAllergy, manufacturerId: mGSK },
+    { code: 'OMEP-20', name: 'Omeprazole 20mg', barcode: '8901112223334', classification: 'prescription', price: 60.0, unitId: uCap, brandId: bPrilosec, genericId: gOmep, dosageFormId: dfCap, routeId: rOral, categoryId: cGastro, therapeuticCategoryId: tcAcid, manufacturerId: mCadila },
+    { code: 'AZITH-500', name: 'Azithromycin 500mg', barcode: '8901112223335', classification: 'prescription', price: 120.0, unitId: uTab, brandId: bZithromax, genericId: gAzith, dosageFormId: dfTab, routeId: rOral, categoryId: cAntib, therapeuticCategoryId: tcInf, manufacturerId: mPfizer },
+    { code: 'INS-GLAR', name: 'Insulin Glargine 100IU', barcode: '8901112223336', classification: 'prescription', price: 850.0, unitId: uBtl, brandId: bLantus, genericId: gInsGlar, dosageFormId: dfInj, routeId: rSubcut, categoryId: cEndo, therapeuticCategoryId: tcDiab, manufacturerId: mSanofi },
   ];
 
   const productMap = {};
@@ -299,10 +356,14 @@ export async function seedFullDemo() {
     let prodId;
     if (pRows.length > 0) {
       prodId = pRows[0].id;
+      await pool.query(
+        'UPDATE products SET brand_id = COALESCE(brand_id, ?), generic_id = COALESCE(generic_id, ?), dosage_form_id = COALESCE(dosage_form_id, ?), route_id = COALESCE(route_id, ?), category_id = COALESCE(category_id, ?), therapeutic_category_id = COALESCE(therapeutic_category_id, ?), manufacturer_id = COALESCE(manufacturer_id, ?) WHERE id = ?',
+        [p.brandId, p.genericId, p.dosageFormId, p.routeId, p.categoryId, p.therapeuticCategoryId, p.manufacturerId, prodId]
+      );
     } else {
       const [res] = await pool.query(
-        'INSERT INTO products (organization_id, code, barcode, name, prescription_classification, selling_price, status) VALUES (?, ?, ?, ?, ?, ?, "active")',
-        [orgId, p.code, p.barcode, p.name, p.classification, p.price]
+        'INSERT INTO products (organization_id, code, barcode, name, prescription_classification, selling_price, brand_id, generic_id, dosage_form_id, route_id, category_id, therapeutic_category_id, manufacturer_id, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, "active")',
+        [orgId, p.code, p.barcode, p.name, p.classification, p.price, p.brandId, p.genericId, p.dosageFormId, p.routeId, p.categoryId, p.therapeuticCategoryId, p.manufacturerId]
       );
       prodId = res.insertId;
       await pool.query(

@@ -375,8 +375,14 @@ class ApprovalService {
 
       // Check Approver Authority Permission
       const requiredPerm = policy?.required_permission || DEFAULT_POLICIES[request.category]?.required_permission || 'approval.execute';
-      const userPermissions = await authorizationService.getUserPermissions(user.id);
-      const hasAuthority = userPermissions.includes('*') || userPermissions.includes(requiredPerm) || userPermissions.includes('approval.execute');
+      const [userPermissions, roles] = await Promise.all([
+        authorizationService.getUserPermissions(user.id),
+        authorizationService.getUserRoles(user.id),
+      ]);
+      const hasAuthority =
+        roles.some((r) => r.code === 'SYSTEM_ADMINISTRATOR') ||
+        userPermissions.includes(requiredPerm) ||
+        userPermissions.includes('approval.execute');
 
       if (!hasAuthority) {
         throw new AppError(`Forbidden: User lacks required approval authority permission '${requiredPerm}'`, {
@@ -511,8 +517,14 @@ class ApprovalService {
 
       const policy = await this.getEffectivePolicy(request.organization_id, request.category, connection);
       const requiredPerm = policy?.required_permission || DEFAULT_POLICIES[request.category]?.required_permission || 'approval.execute';
-      const userPermissions = await authorizationService.getUserPermissions(user.id);
-      const hasAuthority = userPermissions.includes('*') || userPermissions.includes(requiredPerm) || userPermissions.includes('approval.execute');
+      const [userPermissions, roles] = await Promise.all([
+        authorizationService.getUserPermissions(user.id),
+        authorizationService.getUserRoles(user.id),
+      ]);
+      const hasAuthority =
+        roles.some((r) => r.code === 'SYSTEM_ADMINISTRATOR') ||
+        userPermissions.includes(requiredPerm) ||
+        userPermissions.includes('approval.execute');
 
       if (!hasAuthority) {
         throw new AppError(`Forbidden: User lacks required approval authority permission '${requiredPerm}'`, {
@@ -606,9 +618,14 @@ class ApprovalService {
       }
 
       // Requester or admin with approval.cancel
-      const userPermissions = await authorizationService.getUserPermissions(user.id);
+      const [userPermissions, roles] = await Promise.all([
+        authorizationService.getUserPermissions(user.id),
+        authorizationService.getUserRoles(user.id),
+      ]);
       const isRequester = Number(request.requester_id) === Number(user.id);
-      const hasCancelPerm = userPermissions.includes('*') || userPermissions.includes('approval.cancel');
+      const hasCancelPerm =
+        roles.some((r) => r.code === 'SYSTEM_ADMINISTRATOR') ||
+        userPermissions.includes('approval.cancel');
 
       if (!isRequester && !hasCancelPerm) {
         throw new AppError('Forbidden: Only the requester or an administrator can cancel this request.', {

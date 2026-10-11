@@ -192,8 +192,14 @@ async function validateAndComputeLines(organizationId, branchId, warehouseId, li
   // Validate discount authorization limit
   const discountPercent = subtotal > 0 ? (overallDiscount / subtotal) * 100 : 0;
   if (discountPercent > MAX_STANDARD_DISCOUNT_PERCENT) {
-    const permissions = await authorizationService.getUserPermissions(userId);
-    const hasAdminOverride = permissions.includes('*') || permissions.includes('approval.discount');
+    const [permissions, roles] = await Promise.all([
+      authorizationService.getUserPermissions(userId),
+      authorizationService.getUserRoles(userId),
+    ]);
+    const hasAdminOverride =
+      roles.some((r) => r.code === 'SYSTEM_ADMINISTRATOR') ||
+      permissions.includes('approval.discount') ||
+      permissions.includes('sale.discount_override');
     if (!hasAdminOverride) {
       let isApproved = false;
       if (targetSaleId) {

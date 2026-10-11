@@ -14,7 +14,6 @@ export default function PosPage() {
   const { user, can } = useAuth();
   const hasPerm = (p) =>
     (typeof can === 'function' && can(p)) ||
-    user?.permissions?.includes('*') ||
     (Array.isArray(user?.permissions) && user.permissions.includes(p));
   const canOperatePos = hasPerm('sale.create') || hasPerm('sale.confirm');
 

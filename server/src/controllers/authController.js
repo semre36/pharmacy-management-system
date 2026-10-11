@@ -79,4 +79,15 @@ async function changePassword(req, res, next) {
   }
 }
 
-export default { login, logout, me, updateProfile, changePassword };
+async function switchContext(req, res, next) {
+  try {
+    const { branchId } = req.body;
+    const { user, token } = await authService.setActiveContext(req.user.id, branchId);
+    res.cookie(env.auth.cookieName, token, cookieOptions());
+    res.status(200).json({ success: true, data: { user } });
+  } catch (err) {
+    next(err);
+  }
+}
+
+export default { login, logout, me, updateProfile, changePassword, switchContext };

@@ -6,7 +6,7 @@ import NotificationBell from '../NotificationBell.jsx';
 import { MenuIcon, ChevronDownIcon } from '../common/Icons.jsx';
 
 export default function TopNavigation({ onToggleSidebar }) {
-  const { user, logout } = useAuth();
+  const { user, logout, switchBranchContext } = useAuth();
   const navigate = useNavigate();
 
   const [profileOpen, setProfileOpen] = useState(false);
@@ -58,17 +58,42 @@ export default function TopNavigation({ onToggleSidebar }) {
 
       {/* Right controls: Branch indicator, Notifications, Profile */}
       <div className="flex items-center gap-3 sm:gap-4 ml-4">
-        {/* Branch / Org Pill */}
-        <div className="hidden md:flex items-center gap-2 px-3 py-1.5 bg-slate-100/90 border border-slate-200 rounded-full text-xs text-slate-700">
-          <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse pointer-events-none"></span>
-          <span className="font-semibold text-slate-800">
-            {user?.branch_name || 'Piassa Main Branch'}
-          </span>
-          <span className="text-slate-400">|</span>
-          <span className="text-slate-600">
-            {user?.organization_name || 'EthioCodes Central Pharmacy'}
-          </span>
-        </div>
+        {/* Branch / Org Pill & Switcher */}
+        {user?.available_branches && user.available_branches.length > 1 ? (
+          <div className="hidden md:flex items-center gap-1.5 px-3 py-1 bg-slate-100/90 border border-slate-200 rounded-full text-xs text-slate-700">
+            <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse pointer-events-none"></span>
+            <select
+              aria-label="Select active branch context"
+              value={user?.branch_id || ''}
+              onChange={async (e) => {
+                const target = e.target.value ? Number(e.target.value) : null;
+                await switchBranchContext(target);
+              }}
+              className="bg-transparent font-semibold text-slate-800 text-xs border-none focus:outline-none cursor-pointer pr-1"
+            >
+              {user.available_branches.map((b) => (
+                <option key={b.id} value={b.id}>
+                  {b.name}
+                </option>
+              ))}
+            </select>
+            <span className="text-slate-400">|</span>
+            <span className="text-slate-600 truncate max-w-[140px]">
+              {user?.organization_name || 'Organization'}
+            </span>
+          </div>
+        ) : (
+          <div className="hidden md:flex items-center gap-2 px-3 py-1.5 bg-slate-100/90 border border-slate-200 rounded-full text-xs text-slate-700">
+            <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse pointer-events-none"></span>
+            <span className="font-semibold text-slate-800">
+              {user?.branch_name || (user?.branch_id ? `Branch #${user.branch_id}` : 'Organization Scope')}
+            </span>
+            <span className="text-slate-400">|</span>
+            <span className="text-slate-600">
+              {user?.organization_name || 'Organization'}
+            </span>
+          </div>
+        )}
 
         {/* Notifications */}
         <NotificationBell />

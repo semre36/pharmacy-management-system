@@ -26,10 +26,11 @@ export default function StockCountCreatePage() {
       setLoading(true);
       try {
         const res = await branchesApi.list();
-        const items = res.data?.items || res.data || [];
-        setBranches(items);
-        if (items.length === 1) {
-          setBranchId(String(items[0].id));
+        const items = res.data?.branches || res.data?.items || (Array.isArray(res.data) ? res.data : []);
+        const branchList = Array.isArray(items) ? items : [];
+        setBranches(branchList);
+        if (branchList.length === 1) {
+          setBranchId(String(branchList[0].id));
         }
       } catch (err) {
         setError(err?.message || 'Failed to load branches.');
@@ -51,9 +52,10 @@ export default function StockCountCreatePage() {
       try {
         const res = await warehousesApi.list({ branchId });
         const items = res.data?.warehouses || res.data?.items || (Array.isArray(res.data) ? res.data : []);
-        setWarehouses(Array.isArray(items) ? items : []);
-        if (items.length === 1) {
-          setWarehouseId(String(items[0].id));
+        const whList = Array.isArray(items) ? items : [];
+        setWarehouses(whList);
+        if (whList.length === 1) {
+          setWarehouseId(String(whList[0].id));
         } else {
           setWarehouseId('');
         }
@@ -74,10 +76,11 @@ export default function StockCountCreatePage() {
     async function loadWarehouseLocations() {
       try {
         const res = await storageLocationsApi.list({ warehouseId });
-        const items = res.data?.items || res.data || [];
-        setStorageLocations(items);
-        if (items.length === 1) {
-          setStorageLocationId(String(items[0].id));
+        const items = res.data?.storageLocations || res.data?.items || (Array.isArray(res.data) ? res.data : []);
+        const locList = Array.isArray(items) ? items : [];
+        setStorageLocations(locList);
+        if (locList.length === 1) {
+          setStorageLocationId(String(locList[0].id));
         }
       } catch {
         setStorageLocations([]);
@@ -173,7 +176,7 @@ export default function StockCountCreatePage() {
               required
             >
               <option value="">Select Branch...</option>
-              {branches.map((b) => (
+              {(branches || []).map((b) => (
                 <option key={b.id} value={b.id}>
                   {b.name} ({b.code})
                 </option>
@@ -294,7 +297,7 @@ export default function StockCountCreatePage() {
               required
             >
               <option value="">Select Storage Location...</option>
-              {storageLocations.map((loc) => (
+              {(storageLocations || []).map((loc) => (
                 <option key={loc.id} value={loc.id}>
                   {loc.name} ({loc.code})
                 </option>

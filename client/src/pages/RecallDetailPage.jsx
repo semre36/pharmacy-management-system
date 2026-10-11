@@ -35,7 +35,7 @@ export default function RecallDetailPage() {
     try {
       const [recRes, bRes] = await Promise.all([
         recallsApi.get(id),
-        branchesApi.list(),
+        branchesApi.list().catch(() => ({ data: [] })),
       ]);
       setRecall(recRes.data);
       setBranches(bRes.data?.items || bRes.data || []);

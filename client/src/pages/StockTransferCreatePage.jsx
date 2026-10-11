@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
+import { useAuth } from '../features/auth/AuthContext.jsx';
 import { stockTransfersApi } from '../features/inventory/api.js';
 import { organizationsApi, branchesApi, warehousesApi } from '../features/organizations/api.js';
 import { productsApi } from '../features/products/api.js';
@@ -8,6 +9,7 @@ import PageHeader from '../components/common/PageHeader.jsx';
 
 export default function StockTransferCreatePage() {
   const navigate = useNavigate();
+  const { user } = useAuth();
 
   // Master data state
   const [organizations, setOrganizations] = useState([]);
@@ -41,12 +43,15 @@ export default function StockTransferCreatePage() {
       setLoadingInitial(true);
       try {
         const [orgRes, prodRes, unitRes] = await Promise.all([
-          organizationsApi.list({ status: 'active', limit: 100 }),
-          productsApi.list({ status: 'active', limit: 200 }),
-          unitsApi.list({ limit: 100 }),
+          organizationsApi.list({ status: 'active', limit: 100 }).catch(() => ({ data: { items: [] } })),
+          productsApi.list({ status: 'active', limit: 200 }).catch(() => ({ data: { items: [] } })),
+          unitsApi.list({ limit: 100 }).catch(() => ({ data: { items: [] } })),
         ]);
 
-        const orgList = orgRes.data?.items || [];
+        const rawOrgs = orgRes.data?.items || orgRes.data?.organizations || [];
+        const orgList = rawOrgs.length > 0
+          ? rawOrgs
+          : (user?.organization_id ? [{ id: user.organization_id, name: user.organization_name || 'Current Organization' }] : []);
         setOrganizations(orgList);
         setProducts(prodRes.data?.items || []);
         setUnits(unitRes.data?.items || []);
@@ -61,7 +66,7 @@ export default function StockTransferCreatePage() {
       }
     }
     loadInitial();
-  }, []);
+  }, [user]);
 
   // When organization changes, reload branches
   useEffect(() => {

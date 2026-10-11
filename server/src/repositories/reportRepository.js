@@ -202,6 +202,39 @@ class ReportRepository {
     rxParams.push(...branchFilter.params);
     const [[rxRow]] = await pool.query(rxSql, rxParams);
 
+    // 1.8b Clinical Dispensings Metrics
+    let dispSql = `
+      SELECT
+        COUNT(*) AS total_dispensings_count,
+        COUNT(CASE WHEN status IN ('draft', 'stock_allocated') THEN 1 END) AS preparation_count,
+        COUNT(CASE WHEN status = 'pending_verification' THEN 1 END) AS pending_verification_count,
+        COUNT(CASE WHEN status = 'completed' THEN 1 END) AS completed_dispensings_count
+      FROM dispensings
+      WHERE organization_id = ?
+    `;
+    const dispParams = [organizationId];
+    dispSql += branchFilter.clause;
+    dispParams.push(...branchFilter.params);
+    const [[dispRow]] = await pool.query(dispSql, dispParams).catch(() => [[{}]]);
+
+    // 1.8c Recent Dispensings (for Clinical Dashboard)
+    let recentDispSql = `
+      SELECT
+        d.id, d.dispensing_number, d.dispensing_date, d.status,
+        CONCAT(COALESCE(p.first_name, ''), ' ', COALESCE(p.last_name, '')) AS patient_name,
+        p.patient_code,
+        rx.prescription_number
+      FROM dispensings d
+      LEFT JOIN patients p ON d.patient_id = p.id
+      LEFT JOIN prescriptions rx ON d.prescription_id = rx.id
+      WHERE d.organization_id = ?
+    `;
+    const recentDispParams = [organizationId];
+    recentDispSql += this._buildBranchClause(branchIds, 'd').clause;
+    recentDispParams.push(...this._buildBranchClause(branchIds, 'd').params);
+    recentDispSql += ' ORDER BY d.dispensing_date DESC, d.id DESC LIMIT 5';
+    const [recentDispensings] = await pool.query(recentDispSql, recentDispParams).catch(() => [[]]);
+
     let quSql = `
       SELECT COUNT(*) AS active_quarantines_count
       FROM quarantine_cases
@@ -356,6 +389,22 @@ class ReportRepository {
         activeQuarantinesCount: Number(quRow?.active_quarantines_count || 0),
         activeRecallsCount: Number(rcRow?.active_recalls_count || 0),
       },
+      clinical: {
+        pendingPrescriptionsCount: Number(rxRow?.pending_prescriptions_count || 0),
+        activeDispensingsCount: Number(dispRow?.total_dispensings_count || 0),
+        preparationQueueCount: Number(dispRow?.preparation_count || 0),
+        verificationQueueCount: Number(dispRow?.pending_verification_count || 0),
+        completedDispensingsCount: Number(dispRow?.completed_dispensings_count || 0),
+      },
+      recentDispensings: (recentDispensings || []).map((d) => ({
+        id: d.id,
+        dispensingNumber: d.dispensing_number,
+        date: d.dispensing_date,
+        status: d.status,
+        patientName: d.patient_name?.trim() || 'Walk-in Patient',
+        patientCode: d.patient_code || 'PT-GEN',
+        prescriptionNumber: d.prescription_number || 'Direct Rx',
+      })),
       recentSales,
       nearExpiryBatches,
       topMedicines: (topMedicines || []).map((tm) => ({

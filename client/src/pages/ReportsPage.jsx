@@ -31,12 +31,27 @@ import {
   ReportsIcon,
 } from '../components/common/Icons.jsx';
 
+const TAB_DEFS = [
+  { id: 'sales', perm: 'report.sales.view', label: 'Sales & Revenue', icon: SalesIcon },
+  { id: 'inventory', perm: 'report.inventory.view', label: 'Inventory & Valuation', icon: InventoryIcon },
+  { id: 'finance', perm: 'report.financial.view', label: 'Collections & Receivables', icon: AccountingIcon },
+  { id: 'procurement', perm: 'report.procurement.view', label: 'Procurement Fulfillment', icon: PurchaseIcon },
+  { id: 'dispensing', perm: 'report.dispensing.view', label: 'Clinical Dispensing', icon: ClinicalIcon },
+  { id: 'expiry', perm: 'report.expiry_quarantine.view', label: 'Expiry, Quarantine & Recalls', icon: WarningIcon },
+];
+
 export default function ReportsPage() {
   const can = useCan();
   const [searchParams, setSearchParams] = useSearchParams();
 
-  // Active tab selection
-  const activeTab = searchParams.get('tab') || 'sales';
+  // Permission-filtered accessible tabs
+  const allowedTabs = TAB_DEFS.filter((t) => can(t.perm));
+  const requestedTab = searchParams.get('tab');
+  const isRequestedAllowed = allowedTabs.some((t) => t.id === requestedTab);
+  // Default to first permitted tab if available
+  const activeTab = isRequestedAllowed
+    ? requestedTab
+    : (allowedTabs[0]?.id || (requestedTab || 'sales'));
 
   // Date filters
   const [startDate, setStartDate] = useState(() => {
@@ -69,6 +84,13 @@ export default function ReportsPage() {
   };
 
   const loadReport = useCallback(async () => {
+    // If user lacks permission for this tab or has no allowed tabs, do not make unauthorized API calls
+    const tabDef = TAB_DEFS.find((t) => t.id === activeTab);
+    if (!tabDef || !can(tabDef.perm) || allowedTabs.length === 0) {
+      setIsLoading(false);
+      return;
+    }
+
     setIsLoading(true);
     setErrorMessage('');
     try {
@@ -177,81 +199,39 @@ export default function ReportsPage() {
         subtitle="Audited, permission-aware business intelligence and compliance reports generated directly from real transactional ledger data."
       />
 
-      {/* Report Categories Tab Navigation */}
-      <div className="border-b border-slate-200">
-        <nav className="flex space-x-2 overflow-x-auto pb-px" aria-label="Tabs">
-          <button
-            type="button"
-            onClick={() => handleTabChange('sales')}
-            className={`whitespace-nowrap flex items-center gap-2 px-4 py-2.5 text-xs font-bold rounded-t-lg border-b-2 transition ${
-              activeTab === 'sales'
-                ? 'border-blue-600 text-blue-600 bg-blue-50/50'
-                : 'border-transparent text-slate-500 hover:text-slate-700 hover:border-slate-300'
-            }`}
-          >
-            <SalesIcon className="w-4 h-4 pointer-events-none" />
-            <span>Sales & Revenue</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => handleTabChange('inventory')}
-            className={`whitespace-nowrap flex items-center gap-2 px-4 py-2.5 text-xs font-bold rounded-t-lg border-b-2 transition ${
-              activeTab === 'inventory'
-                ? 'border-blue-600 text-blue-600 bg-blue-50/50'
-                : 'border-transparent text-slate-500 hover:text-slate-700 hover:border-slate-300'
-            }`}
-          >
-            <InventoryIcon className="w-4 h-4 pointer-events-none" />
-            <span>Inventory & Valuation</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => handleTabChange('finance')}
-            className={`whitespace-nowrap flex items-center gap-2 px-4 py-2.5 text-xs font-bold rounded-t-lg border-b-2 transition ${
-              activeTab === 'finance'
-                ? 'border-blue-600 text-blue-600 bg-blue-50/50'
-                : 'border-transparent text-slate-500 hover:text-slate-700 hover:border-slate-300'
-            }`}
-          >
-            <AccountingIcon className="w-4 h-4 pointer-events-none" />
-            <span>Collections & Receivables</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => handleTabChange('procurement')}
-            className={`whitespace-nowrap flex items-center gap-2 px-4 py-2.5 text-xs font-bold rounded-t-lg border-b-2 transition ${
-              activeTab === 'procurement'
-                ? 'border-blue-600 text-blue-600 bg-blue-50/50'
-                : 'border-transparent text-slate-500 hover:text-slate-700 hover:border-slate-300'
-            }`}
-          >
-            <PurchaseIcon className="w-4 h-4 pointer-events-none" />
-            <span>Procurement Fulfillment</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => handleTabChange('dispensing')}
-            className={`whitespace-nowrap flex items-center gap-2 px-4 py-2.5 text-xs font-bold rounded-t-lg border-b-2 transition ${
-              activeTab === 'dispensing'
-                ? 'border-blue-600 text-blue-600 bg-blue-50/50'
-                : 'border-transparent text-slate-500 hover:text-slate-700 hover:border-slate-300'
-            }`}
-          >
-            <ClinicalIcon className="w-4 h-4 pointer-events-none" />
-            <span>Clinical Dispensing</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => handleTabChange('expiry')}
-            className={`whitespace-nowrap flex items-center gap-2 px-4 py-2.5 text-xs font-bold rounded-t-lg border-b-2 transition ${
-              activeTab === 'expiry'
-                ? 'border-blue-600 text-blue-600 bg-blue-50/50'
-                : 'border-transparent text-slate-500 hover:text-slate-700 hover:border-slate-300'
-            }`}
-          >
-            <WarningIcon className="w-4 h-4 pointer-events-none" />
-            <span>Expiry, Quarantine & Recalls</span>
-          </button>
+      {allowedTabs.length === 0 ? (
+        <div className="bg-white rounded-2xl border border-slate-200/80 p-12 text-center shadow-xs">
+          <div className="w-12 h-12 mx-auto rounded-full bg-slate-100 flex items-center justify-center text-slate-400 mb-3">
+            <LockIcon className="w-6 h-6" />
+          </div>
+          <h3 className="text-base font-bold text-slate-800">Reporting Access Restricted</h3>
+          <p className="text-sm text-slate-500 mt-1 max-w-md mx-auto">
+            Your assigned role does not have authorization to view analytics and operational reporting modules.
+          </p>
+        </div>
+      ) : (
+        <>
+          {/* Report Categories Tab Navigation */}
+          <div className="border-b border-slate-200">
+            <nav className="flex space-x-2 overflow-x-auto pb-px" aria-label="Tabs">
+          {allowedTabs.map((t) => {
+            const Icon = t.icon;
+            return (
+              <button
+                key={t.id}
+                type="button"
+                onClick={() => handleTabChange(t.id)}
+                className={`whitespace-nowrap flex items-center gap-2 px-4 py-2.5 text-xs font-bold rounded-t-lg border-b-2 transition ${
+                  activeTab === t.id
+                    ? 'border-blue-600 text-blue-600 bg-blue-50/50'
+                    : 'border-transparent text-slate-500 hover:text-slate-700 hover:border-slate-300'
+                }`}
+              >
+                <Icon className="w-4 h-4 pointer-events-none" />
+                <span>{t.label}</span>
+              </button>
+            );
+          })}
         </nav>
       </div>
 
@@ -1133,6 +1113,8 @@ export default function ReportsPage() {
             </div>
           </div>
         </div>
+      )}
+        </>
       )}
     </div>
   );

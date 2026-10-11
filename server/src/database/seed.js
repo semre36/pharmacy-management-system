@@ -100,7 +100,7 @@ export async function ensureStandardRoles(pool) {
       'dispensing.view', 'dispensing.create', 'dispensing.update', 'dispensing.allocate', 'dispensing.verify', 'dispensing.reject', 'dispensing.cancel',
       'product.view', 'product.create', 'product.update', 'product.deactivate',
       'inventory.view', 'batch.view', 'expiry.view', 'quarantine.view', 'recall.view',
-      'search.view', 'notification.view', 'report.dispensing.view',
+      'search.view', 'notification.view', 'report.dispensing.view', 'report.dashboard.view',
       'brand.view', 'brand.create', 'brand.update', 'brand.deactivate',
       'generic.view', 'generic.create', 'generic.update', 'generic.deactivate',
       'dosage_form.view', 'dosage_form.create', 'dosage_form.update', 'dosage_form.deactivate',
@@ -117,7 +117,7 @@ export async function ensureStandardRoles(pool) {
       'prescription.view',
       'dispensing.view', 'dispensing.create', 'dispensing.update', 'dispensing.allocate',
       'product.view', 'inventory.view', 'batch.view', 'expiry.view',
-      'search.view', 'notification.view',
+      'search.view', 'notification.view', 'report.dashboard.view',
       'brand.view', 'generic.view', 'dosage_form.view', 'route.view', 'category.view',
       'therapeutic_category.view', 'manufacturer.view', 'active_ingredient.view', 'unit.view'
     ],
@@ -125,7 +125,7 @@ export async function ensureStandardRoles(pool) {
       'sale.view', 'sale.create', 'sale.update', 'sale.confirm', 'sale.complete', 'sale.cancel',
       'payment.view', 'payment.create',
       'customer.view', 'customer.create',
-      'product.view', 'search.view', 'notification.view',
+      'product.view', 'search.view', 'notification.view', 'report.dashboard.view',
       'customer_return.view', 'customer_return.create'
     ],
     STOREKEEPER: [
@@ -135,7 +135,7 @@ export async function ensureStandardRoles(pool) {
       'stock_transfer.view', 'stock_transfer.create', 'stock_transfer.dispatch', 'stock_transfer.receive',
       'stock_count.view', 'stock_count.create', 'stock_count.record', 'stock_count.submit',
       'quarantine.view', 'quarantine.create', 'recall.view', 'expiry.view',
-      'product.view', 'search.view', 'notification.view',
+      'product.view', 'search.view', 'notification.view', 'report.dashboard.view',
       'brand.view', 'generic.view', 'dosage_form.view', 'route.view', 'category.view',
       'therapeutic_category.view', 'manufacturer.view', 'active_ingredient.view', 'unit.view'
     ],

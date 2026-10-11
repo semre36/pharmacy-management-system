@@ -3,8 +3,12 @@ import { masterResourceApi } from '../features/masterData/masterDataApi.js';
 import { organizationsApi } from '../features/organizations/api.js';
 
 async function loadOrganizations() {
-  const res = await organizationsApi.list();
-  return res.data.organizations.map((o) => ({ value: o.id, label: `${o.name} (${o.code})` }));
+  try {
+    const res = await organizationsApi.list();
+    return (res.data?.organizations || []).map((o) => ({ value: o.id, label: `${o.name} (${o.code})` }));
+  } catch {
+    return [];
+  }
 }
 
 const entityConfig = [

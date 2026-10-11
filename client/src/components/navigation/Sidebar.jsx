@@ -27,6 +27,13 @@ export default function Sidebar({ isOpen, onClose }) {
   const roles = user?.roles?.map((r) => r.code || r.name) || [];
   const isAdmin = roles.includes('SYSTEM_ADMINISTRATOR') || roles.includes('System Administrator');
   const isManager = roles.includes('BRANCH_MANAGER') || roles.includes('Branch Manager');
+  const isTechnician = roles.includes('PHARMACY_TECHNICIAN') || roles.includes('Pharmacy Technician');
+  const isPharmacist = roles.includes('PHARMACIST') || roles.includes('Pharmacist');
+  const isCashier = roles.includes('CASHIER') || roles.includes('Cashier');
+  const isStorekeeper = roles.includes('STOREKEEPER') || roles.includes('Storekeeper');
+  const isProcurement = roles.includes('PROCUREMENT_OFFICER') || roles.includes('Procurement Officer');
+  const isFinance = roles.includes('FINANCE_USER') || roles.includes('Finance User');
+  const isOperationalStaff = isManager || isTechnician || isPharmacist || isCashier || isStorekeeper || isProcurement || isFinance;
 
   const hasPerm = (p) => isAdmin || (Array.isArray(user?.permissions) && user.permissions.includes(p));
 
@@ -95,9 +102,9 @@ export default function Sidebar({ isOpen, onClose }) {
   const canAudit = hasPerm('audit.view');
   const canDataExchange = hasPerm('data.import.view') || hasPerm('data.export.view');
 
-  // Administration is strictly for System Administrators (managers and staff do not administer system attributes)
-  const canSeeAdmin = isAdmin || (!isManager && (canUsers || canRoles || canOrganizations || canBranches));
-  const canSeeReports = hasPerm('report.sales.view') || hasPerm('report.dashboard.view') || hasPerm('report.inventory.view') || hasPerm('report.financial.view') || hasPerm('report.procurement.view') || hasPerm('report.dispensing.view');
+  // Administration is strictly for System Administrators (operational staff do not administer system attributes)
+  const canSeeAdmin = isAdmin || (!isOperationalStaff && (canUsers || canRoles || canOrganizations || canBranches));
+  const canSeeReports = hasPerm('report.sales.view') || hasPerm('report.inventory.view') || hasPerm('report.financial.view') || hasPerm('report.procurement.view') || hasPerm('report.dispensing.view') || hasPerm('report.expiry_quarantine.view');
   const canSeeCustomers = hasPerm('customer.view');
   const canSeeSuppliers = hasPerm('supplier.view');
 

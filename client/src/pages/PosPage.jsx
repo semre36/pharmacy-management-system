@@ -64,13 +64,16 @@ export default function PosPage() {
     async function loadInitialData() {
       try {
         const [bRes, cRes] = await Promise.all([
-          branchesApi.list({ status: 'active' }),
-          customersApi.list({ status: 'active' }),
+          branchesApi.list({ status: 'active' }).catch(() => ({ data: [] })),
+          customersApi.list({ status: 'active' }).catch(() => ({ data: [] })),
         ]);
-        const branchList = bRes.data?.branches || bRes.data?.items || bRes.data || [];
+        let branchList = bRes.data?.branches || bRes.data?.items || bRes.data || [];
+        if (branchList.length === 0 && user?.branch_id) {
+          branchList = [{ id: user.branch_id, name: user.branch_name || 'Current Branch' }];
+        }
         setBranches(branchList);
         if (branchList.length > 0) {
-          setSelectedBranchId(String(branchList[0].id));
+          setSelectedBranchId(String(user?.branch_id || branchList[0].id));
         }
         const custList = cRes.data?.customers || cRes.data?.items || cRes.data || [];
         setCustomers(custList);
@@ -79,7 +82,7 @@ export default function PosPage() {
       }
     }
     loadInitialData();
-  }, [canOperatePos]);
+  }, [canOperatePos, user?.branch_id, user?.branch_name]);
 
   // Real-time product search
   useEffect(() => {

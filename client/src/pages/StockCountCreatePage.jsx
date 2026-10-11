@@ -1,11 +1,13 @@
 import { useState, useEffect } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
+import { useAuth } from '../features/auth/AuthContext.jsx';
 import { stockCountsApi } from '../features/inventory/api.js';
 import { branchesApi, warehousesApi, storageLocationsApi } from '../features/organizations/api.js';
 import PageHeader from '../components/common/PageHeader.jsx';
 
 export default function StockCountCreatePage() {
   const navigate = useNavigate();
+  const { user } = useAuth();
 
   const [branches, setBranches] = useState([]);
   const [warehouses, setWarehouses] = useState([]);
@@ -25,21 +27,28 @@ export default function StockCountCreatePage() {
     async function initBranches() {
       setLoading(true);
       try {
-        const res = await branchesApi.list();
+        const res = await branchesApi.list().catch(() => ({ data: [] }));
         const items = res.data?.branches || res.data?.items || (Array.isArray(res.data) ? res.data : []);
-        const branchList = Array.isArray(items) ? items : [];
+        const branchList = Array.isArray(items) && items.length > 0
+          ? items
+          : (user?.branch_id ? [{ id: user.branch_id, name: user.branch_name || 'Current Branch' }] : []);
         setBranches(branchList);
-        if (branchList.length === 1) {
+        if (branchList.length >= 1) {
           setBranchId(String(branchList[0].id));
         }
       } catch (err) {
-        setError(err?.message || 'Failed to load branches.');
+        if (user?.branch_id) {
+          setBranches([{ id: user.branch_id, name: user.branch_name || 'Current Branch' }]);
+          setBranchId(String(user.branch_id));
+        } else {
+          setError(err?.message || 'Failed to load branches.');
+        }
       } finally {
         setLoading(false);
       }
     }
     initBranches();
-  }, []);
+  }, [user]);
 
   useEffect(() => {
     if (!branchId) {

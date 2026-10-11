@@ -68,8 +68,8 @@ function GoodsReceiptCreatePage() {
         setPoDetails(po);
 
         // Fetch warehouses for this PO's branch
-        const whRes = await warehousesApi.list({ branchId: po.branch_id });
-        const whList = (whRes.data.warehouses || []).filter((w) => w.status === 'active');
+        const whRes = await warehousesApi.list({ branchId: po.branch_id }).catch(() => ({ data: { warehouses: [] } }));
+        const whList = (whRes.data?.warehouses || []).filter((w) => w.status === 'active');
         setWarehouses(whList);
 
         // Pre-select first warehouse if available
@@ -120,8 +120,8 @@ function GoodsReceiptCreatePage() {
 
     async function loadLocations() {
       try {
-        const res = await storageLocationsApi.list({ warehouseId: headerForm.warehouseId });
-        const locList = (res.data.storage_locations || []).filter((l) => l.status === 'active');
+        const res = await storageLocationsApi.list({ warehouseId: headerForm.warehouseId }).catch(() => ({ data: { storage_locations: [] } }));
+        const locList = (res.data?.storage_locations || []).filter((l) => l.status === 'active');
         setStorageLocations(locList);
 
         // Automatically assign first active location to lines that lack one

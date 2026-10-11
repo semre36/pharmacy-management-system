@@ -203,42 +203,51 @@ export async function seedFullDemo() {
     PHARMACIST: [
       'dispensing.%', 'prescription.%', 'patient.%', 'prescriber.%', 'quarantine.%',
       'recall.%', 'expiry.%', 'inventory.view', 'batch.view', 'product.%',
-      'report.dispensing.view', 'search.view', 'notification.view',
+      'branch.view', 'warehouse.view', 'storage_location.view',
+      'report.dispensing.view', 'report.expiry_quarantine.view', 'report.dashboard.view', 'search.view', 'notification.view',
       'brand.%', 'generic.%', 'dosage_form.%', 'route.%', 'category.%',
       'therapeutic_category.%', 'manufacturer.%', 'active_ingredient.%', 'unit.%'
     ],
     PHARMACY_TECHNICIAN: [
       'dispensing.view', 'dispensing.create', 'dispensing.allocate', 'dispensing.update',
       'prescription.view', 'patient.view', 'patient.create', 'prescriber.view',
-      'inventory.view', 'batch.view', 'product.view', 'search.view', 'notification.view',
+      'branch.view', 'warehouse.view', 'storage_location.view',
+      'inventory.view', 'batch.view', 'product.view', 'report.dashboard.view', 'search.view', 'notification.view',
       'brand.view', 'generic.view', 'dosage_form.view', 'route.view', 'category.view',
       'therapeutic_category.view', 'manufacturer.view', 'active_ingredient.view', 'unit.view'
     ],
     CASHIER: [
       'sale.%', 'pos.view', 'payment.create', 'payment.view', 'receivable.view',
+      'branch.view', 'warehouse.view',
       'customer.view', 'customer.create', 'product.view', 'inventory.view', 'batch.view',
-      'search.view', 'notification.view'
+      'report.dashboard.view', 'search.view', 'notification.view'
     ],
     STOREKEEPER: [
       'inventory.%', 'batch.%', 'storage_location.%', 'stock_movement.%',
       'stock_transfer.%', 'stock_count.%', 'goods_receipt.%', 'supplier_return.%',
-      'quarantine.%', 'recall.%', 'expiry.%', 'product.view', 'search.view', 'notification.view',
+      'quarantine.%', 'recall.%', 'expiry.%', 'product.view',
+      'branch.view', 'warehouse.view', 'supplier.view', 'purchase_order.view',
+      'report.inventory.view', 'report.expiry_quarantine.view', 'report.dashboard.view',
+      'search.view', 'notification.view',
       'brand.view', 'generic.view', 'dosage_form.view', 'route.view', 'category.view',
       'therapeutic_category.view', 'manufacturer.view', 'active_ingredient.view', 'unit.view'
     ],
     PROCUREMENT_OFFICER: [
       'purchase_order.%', 'supplier.%', 'goods_receipt.view', 'supplier_return.%',
-      'inventory.view', 'batch.view', 'product.view', 'report.procurement.view',
+      'branch.view', 'warehouse.view', 'storage_location.view',
+      'inventory.view', 'batch.view', 'product.view', 'report.procurement.view', 'report.dashboard.view',
       'search.view', 'notification.view'
     ],
     FINANCE_USER: [
       'payment.%', 'receivable.%', 'customer.view', 'supplier.view', 'sale.view',
+      'branch.view', 'warehouse.view',
       'purchase_order.view', 'customer_return.view', 'customer_return.complete',
       'report.financial.view', 'report.sales.view',
       'report.dashboard.view', 'search.view', 'notification.view'
     ],
     MANAGEMENT_REPORTING: [
       'report.%', 'sale.view', 'inventory.view', 'purchase_order.view',
+      'branch.view', 'warehouse.view',
       'dispensing.view', 'payment.view', 'customer.view', 'customer_return.view',
       'supplier.view', 'search.view', 'notification.view'
     ],

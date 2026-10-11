@@ -45,7 +45,7 @@ function getStatusBadge(status) {
  * Includes modal dialog for recording controlled Opening Balances.
  */
 function StockOverviewPage() {
-  const { can } = useAuth();
+  const { can, user } = useAuth();
   const [items, setItems] = useState([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
@@ -111,19 +111,22 @@ function StockOverviewPage() {
     if (!mastersLoaded) {
       try {
         const [o, b, w, l, p, u] = await Promise.all([
-          organizationsApi.list(),
-          branchesApi.list(),
-          warehousesApi.list(),
-          storageLocationsApi.list(),
-          productsApi.list({ limit: 100 }),
-          unitsApi.list({ limit: 100 }),
+          organizationsApi.list().catch(() => ({ data: { organizations: [] } })),
+          branchesApi.list().catch(() => ({ data: { branches: [] } })),
+          warehousesApi.list().catch(() => ({ data: { warehouses: [] } })),
+          storageLocationsApi.list().catch(() => ({ data: { storageLocations: [] } })),
+          productsApi.list({ limit: 100 }).catch(() => ({ data: { items: [] } })),
+          unitsApi.list({ limit: 100 }).catch(() => ({ data: { items: [] } })),
         ]);
-        setOrgs(o.data.organizations || []);
-        setBranches(b.data.branches || []);
-        setWarehouses(w.data.warehouses || []);
-        setLocations(l.data.storageLocations || []);
-        setProducts(p.data.items || []);
-        setUnits(u.data.items || []);
+        const fetchedOrgs = (Array.isArray(o.data?.organizations) && o.data.organizations.length > 0)
+          ? o.data.organizations
+          : (user?.organization_id ? [{ id: user.organization_id, name: user.organization_name || 'Current Organization' }] : []);
+        setOrgs(fetchedOrgs);
+        setBranches(b.data?.branches || b.data?.items || (user?.branch_id ? [{ id: user.branch_id, name: user.branch_name || 'Current Branch' }] : []));
+        setWarehouses(w.data?.warehouses || w.data?.items || []);
+        setLocations(l.data?.storageLocations || l.data?.items || []);
+        setProducts(p.data?.items || []);
+        setUnits(u.data?.items || []);
         setMastersLoaded(true);
       } catch (err) {
         setModalError('Failed to load form reference data: ' + err.message);

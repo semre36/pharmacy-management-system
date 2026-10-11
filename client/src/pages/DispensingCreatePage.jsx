@@ -102,8 +102,8 @@ export default function DispensingCreatePage() {
 
         // Load warehouses for prescription's branch
         if (rx.branch_id) {
-          const whRes = await warehousesApi.list({ branchId: rx.branch_id });
-          const whList = whRes.data.warehouses || whRes.data.items || [];
+          const whRes = await warehousesApi.list({ branchId: rx.branch_id }).catch(() => ({ data: { warehouses: [] } }));
+          const whList = whRes.data?.warehouses || whRes.data?.items || [];
           setWarehouses(whList);
           if (whList.length > 0) {
             setSelectedWarehouseId(String(whList[0].id));

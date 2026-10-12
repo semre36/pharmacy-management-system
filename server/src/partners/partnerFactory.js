@@ -36,7 +36,7 @@ export function definePartnerResource(config) {
       const runner = getPool();
       const whArr = [...scope.warehouseIds];
       const [wRows] = await runner.query(
-        `SELECT DISTINCT organization_id FROM warehouses WHERE id IN (${whArr.map(() => '?').join(',')})`,
+        `SELECT DISTINCT b.organization_id FROM warehouses w JOIN branches b ON w.branch_id = b.id WHERE w.id IN (${whArr.map(() => '?').join(',')})`,
         whArr,
       );
       wRows.forEach((r) => orgIds.add(Number(r.organization_id)));

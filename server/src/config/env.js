@@ -46,6 +46,12 @@ const env = {
         ? process.env.AUTH_COOKIE_SECURE === 'true'
         : process.env.NODE_ENV === 'production',
   },
+  chapa: {
+    publicKey: process.env.CHAPA_PUBLIC_KEY || '',
+    secretKey: process.env.CHAPA_SECRET_KEY || '',
+    encryptionKey: process.env.CHAPA_ENCRYPTION_KEY || '',
+    baseUrl: process.env.CHAPA_BASE_URL || 'https://api.chapa.co/v1',
+  },
 };
 
 export default env;

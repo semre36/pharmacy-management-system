@@ -29,3 +29,12 @@ export const receivablesApi = {
   creditSale: (data) => apiClient.post('/receivables/credit-sale', data),
   creditDispensing: (data) => apiClient.post('/receivables/credit-dispensing', data),
 };
+
+export const chapaApi = {
+  getConfig: () => apiClient.get('/payments/chapa/config'),
+  initialize: (data) => apiClient.post('/payments/chapa/initialize', data),
+  verify: (txRef) => apiClient.post(`/payments/chapa/verify/${txRef}`),
+  getTransactions: (referenceType, referenceId) =>
+    apiClient.get(`/payments/chapa/transactions?referenceType=${referenceType}&referenceId=${referenceId}`),
+};
+

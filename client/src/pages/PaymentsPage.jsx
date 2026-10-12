@@ -244,6 +244,7 @@ export default function PaymentsPage() {
             <option value="card">Card</option>
             <option value="bank_transfer">Bank Transfer</option>
             <option value="mobile_money">Mobile Money</option>
+            <option value="chapa">Chapa Gateway</option>
           </select>
 
           {branches.length > 0 && (
@@ -334,8 +335,14 @@ export default function PaymentsPage() {
                       </td>
                       <td className="px-4 py-3">{p.branch_name || `Branch #${p.branch_id}`}</td>
                       <td className="px-4 py-3 capitalize">
-                        <span className="inline-block px-2 py-0.5 rounded text-xs bg-slate-100 text-slate-700">
-                          {p.payment_method?.replace(/_/g, ' ')}
+                        <span
+                          className={`inline-block px-2 py-0.5 rounded text-xs font-medium ${
+                            p.payment_method === 'chapa'
+                              ? 'bg-emerald-100 text-emerald-800 border border-emerald-300'
+                              : 'bg-slate-100 text-slate-700'
+                          }`}
+                        >
+                          {p.payment_method === 'chapa' ? 'Chapa Gateway' : p.payment_method?.replace(/_/g, ' ')}
                         </span>
                       </td>
                       <td className="px-4 py-3">
@@ -455,6 +462,7 @@ export default function PaymentsPage() {
                   <option value="bank_transfer">Bank Transfer</option>
                   <option value="mobile_money">Mobile Money</option>
                   <option value="credit_adjustment">Credit Ledger Adjustment</option>
+                  <option value="chapa">Chapa Gateway</option>
                 </select>
               </div>
 

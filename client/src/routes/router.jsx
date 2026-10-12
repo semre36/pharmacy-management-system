@@ -36,6 +36,7 @@ import DispensingCreatePage from '../pages/DispensingCreatePage.jsx';
 import DispensingDetailPage from '../pages/DispensingDetailPage.jsx';
 import PaymentsPage from '../pages/PaymentsPage.jsx';
 import PaymentDetailPage from '../pages/PaymentDetailPage.jsx';
+import ChapaPaymentSuccessPage from '../pages/ChapaPaymentSuccessPage.jsx';
 import ReceivablesPage from '../pages/ReceivablesPage.jsx';
 import CustomerReturnsPage from '../pages/CustomerReturnsPage.jsx';
 import CustomerReturnCreatePage from '../pages/CustomerReturnCreatePage.jsx';
@@ -91,6 +92,8 @@ const router = createBrowserRouter([
       { path: 'returns/supplier/:id', element: <SupplierReturnDetailPage /> },
       { path: 'finance/payments', element: <PaymentsPage /> },
       { path: 'finance/payments/:id', element: <PaymentDetailPage /> },
+      { path: 'payments/chapa/success', element: <ChapaPaymentSuccessPage /> },
+      { path: 'finance/payments/success', element: <ChapaPaymentSuccessPage /> },
       { path: 'finance/receivables', element: <ReceivablesPage /> },
       { path: 'clinical/patients', element: <PatientsPage /> },
       { path: 'clinical/patients/:id', element: <PatientDetailPage /> },

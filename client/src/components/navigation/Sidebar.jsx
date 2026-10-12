@@ -382,19 +382,6 @@ export default function Sidebar({ isOpen, onClose }) {
           <span>System Alerts</span>
         </NavLink>
       </div>
-
-      {/* Bottom Promo / Info Banner */}
-      <div className="p-3.5 border-t border-slate-100 shrink-0">
-        <div className="bg-gradient-to-br from-blue-50 to-indigo-50/70 border border-blue-100/80 rounded-2xl p-3.5 text-center">
-          <div className="w-8 h-8 mx-auto rounded-full bg-blue-600 text-white flex items-center justify-center font-bold text-xs shadow-sm mb-2 select-none">
-            Rx
-          </div>
-          <h4 className="text-xs font-bold text-slate-900">Pharmacy ERP</h4>
-          <p className="text-[11px] text-slate-500 mt-0.5 leading-snug">
-            Smart. Secure. Efficient. All-in-One Solution
-          </p>
-        </div>
-      </div>
     </aside>
   );
 }

@@ -22,6 +22,9 @@ process.env.DATABASE_USER = 'root';
 process.env.DATABASE_PASSWORD = '';
 process.env.JWT_SECRET = 'test-secret-not-for-production';
 process.env.AUTH_COOKIE_SECURE = 'false';
+process.env.CHAPA_PUBLIC_KEY = 'CHAPUBK_TEST-SNCRRiR3bta2yEKmFuvtgDou0YpJKgKn';
+process.env.CHAPA_SECRET_KEY = 'CHASECK_TEST-Pz5hrE10RjZa403ibY7YyrR3uNu27kg2';
+process.env.CHAPA_ENCRYPTION_KEY = 'sKUR9kfnkLItsGJEiXtFipM1';
 
 const PASSWORD = 'Passw0rd!payments';
 
@@ -769,6 +772,40 @@ test('SCOPE ISOLATION: user from Org 2 cannot view or pay Org 1 transactions', a
     paymentMethod: 'cash',
   });
   assert.equal(crossOrgPay.status, 403);
+});
+
+test('CHAPA GATEWAY: can fetch Chapa gateway configuration', async () => {
+  const cfgRes = await agentCashier.get('/api/v1/payments/chapa/config');
+  assert.equal(cfgRes.status, 200);
+  assert.equal(cfgRes.body.data.enabled, true);
+  assert.equal(cfgRes.body.data.publicKey, 'CHAPUBK_TEST-SNCRRiR3bta2yEKmFuvtgDou0YpJKgKn');
+});
+
+test('CHAPA GATEWAY: can record payment directly with chapa method and settle sale', async () => {
+  const sRes = await agentCashier.post('/api/v1/sales').send({
+    organizationId: org1Id,
+    branchId: branch1Id,
+    warehouseId: warehouse1Id,
+    lines: [{ productId: product1Id, unitId: unitBaseId, quantity: 1 }],
+  });
+  const saleId = sRes.body.data.sale.id;
+
+  const payRes = await agentCashier.post('/api/v1/payments').send({
+    referenceType: 'sale',
+    referenceId: saleId,
+    amount: 50.00,
+    paymentMethod: 'chapa',
+    externalReference: 'CHAPA-TEST-REF-001',
+    notes: 'Paid via Chapa Gateway Telebirr',
+  });
+
+  assert.equal(payRes.status, 201);
+  assert.equal(payRes.body.data.payment.payment_method, 'chapa');
+  assert.equal(payRes.body.data.payment.external_reference, 'CHAPA-TEST-REF-001');
+
+  const saleRes = await agentCashier.get(`/api/v1/sales/${saleId}`);
+  assert.equal(saleRes.body.data.sale.status, 'completed');
+  assert.equal(saleRes.body.data.sale.payment_status, 'paid');
 });
 
 after(async () => {

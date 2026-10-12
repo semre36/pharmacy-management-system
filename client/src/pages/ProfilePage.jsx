@@ -20,24 +20,15 @@ export default function ProfilePage() {
   const [pwdMsg, setPwdMsg] = useState(null);
   const [pwdError, setPwdError] = useState(null);
 
-  // Search filter for permissions
-  const [permSearch, setPermSearch] = useState('');
-
+  const userRoles = user?.roles || [];
   const initials = user?.name
     ? user.name
         .split(' ')
-        .map((p) => p[0])
+        .map((n) => n[0])
         .join('')
         .toUpperCase()
         .slice(0, 2)
     : 'U';
-
-  const userRoles = user?.roles || [];
-  const permissions = user?.permissions || [];
-
-  const filteredPerms = permissions.filter((p) =>
-    p.toLowerCase().includes(permSearch.toLowerCase().trim())
-  );
 
   async function handleProfileSubmit(e) {
     e.preventDefault();
@@ -97,7 +88,7 @@ export default function ProfilePage() {
     <div className="space-y-6 pb-12 select-none">
       <PageHeader
         title="My Profile & Security"
-        description="Manage your account profile, credentials, and view active role permissions."
+        description="Manage your account profile, credentials, and organizational role capabilities."
         breadcrumbs={[
           { label: 'Dashboard', href: '/dashboard' },
           { label: 'Profile' },
@@ -270,45 +261,6 @@ export default function ProfilePage() {
             </button>
           </form>
         </div>
-      </div>
-
-      {/* Role & Effective Permissions Inspector */}
-      <div id="permissions" className="bg-white rounded-2xl border border-slate-200/90 shadow-xs p-6">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-4 mb-4">
-          <div>
-            <h3 className="text-base font-bold text-slate-900">
-              Active Role Permissions ({permissions.length})
-            </h3>
-            <p className="text-xs text-slate-500 mt-0.5">
-              Authoritative capabilities assigned to your account through active organizational roles.
-            </p>
-          </div>
-          <div className="w-full sm:w-64">
-            <input
-              type="search"
-              value={permSearch}
-              onChange={(e) => setPermSearch(e.target.value)}
-              placeholder="Search permissions…"
-              className="w-full rounded-xl border border-slate-300 px-3 py-1.5 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-600 focus:border-transparent"
-            />
-          </div>
-        </div>
-
-        {filteredPerms.length === 0 ? (
-          <p className="text-xs text-slate-500 py-4 text-center">No matching permissions found.</p>
-        ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2 max-h-72 overflow-y-auto pr-1">
-            {filteredPerms.map((code) => (
-              <div
-                key={code}
-                className="flex items-center gap-2 p-2 rounded-lg bg-slate-50 border border-slate-200/70 text-xs text-slate-700"
-              >
-                <span className="w-1.5 h-1.5 rounded-full bg-blue-500 shrink-0"></span>
-                <span className="font-mono text-[11px] truncate">{code}</span>
-              </div>
-            ))}
-          </div>
-        )}
       </div>
     </div>
   );

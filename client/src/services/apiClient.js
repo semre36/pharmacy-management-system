@@ -39,8 +39,14 @@ async function request(path, options = {}) {
   }
 
   if (!response.ok) {
-    const message = body?.error?.message || `Request failed with status ${response.status}`;
-    throw new Error(message);
+    const detailsMsg = body?.error?.details?.map((d) => d.message).filter(Boolean).join(', ');
+    const message = detailsMsg
+      ? (body?.error?.message ? `${body.error.message}: ${detailsMsg}` : detailsMsg)
+      : (body?.error?.message || `Request failed with status ${response.status}`);
+    const err = new Error(message);
+    err.details = body?.error?.details;
+    err.response = { data: body, status: response.status };
+    throw err;
   }
 
   return body;

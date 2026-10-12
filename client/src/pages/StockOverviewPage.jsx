@@ -184,7 +184,10 @@ function StockOverviewPage() {
       });
       load();
     } catch (err) {
-      setModalError(err.message);
+      const msg = err.response?.data?.error?.details?.[0]?.message
+        || err.response?.data?.message
+        || err.message;
+      setModalError(msg);
     } finally {
       setModalLoading(false);
     }

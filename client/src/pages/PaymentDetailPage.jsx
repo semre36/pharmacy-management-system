@@ -207,7 +207,7 @@ export default function PaymentDetailPage() {
               <div>
                 <span className="text-xs text-slate-500 block">Payment Method</span>
                 <span className="font-semibold text-slate-800 capitalize">
-                  {payment.payment_method?.replace(/_/g, ' ')}
+                  {payment.payment_method === 'chapa' ? 'Chapa Gateway' : payment.payment_method?.replace(/_/g, ' ')}
                 </span>
               </div>
               <div>
@@ -421,6 +421,7 @@ export default function PaymentDetailPage() {
                   <option value="bank_transfer">Bank Transfer</option>
                   <option value="mobile_money">Mobile Money</option>
                   <option value="credit_adjustment">Credit Ledger Adjustment</option>
+                  <option value="chapa">Chapa Gateway</option>
                 </select>
               </div>
 

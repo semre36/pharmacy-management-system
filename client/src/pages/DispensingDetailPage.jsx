@@ -850,6 +850,7 @@ export default function DispensingDetailPage() {
                   <option value="card">Debit / Credit Card</option>
                   <option value="bank_transfer">Bank Transfer (Manual)</option>
                   <option value="mobile_money">Mobile Money (Telebirr / CBEBirr)</option>
+                  <option value="chapa">Chapa Gateway (Online / Telebirr / Cards)</option>
                 </select>
               </div>
 

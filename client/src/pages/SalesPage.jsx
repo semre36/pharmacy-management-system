@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import { salesApi } from '../features/sales/api.js';
+import { chapaApi, paymentsApi } from '../features/finance/api.js';
 import { useCan } from '../features/auth/Can.jsx';
 import PageHeader from '../components/common/PageHeader.jsx';
 import StatusBadge from '../components/common/StatusBadge.jsx';
@@ -27,6 +28,14 @@ export default function SalesPage() {
   // Receipt Modal
   const [selectedReceipt, setSelectedReceipt] = useState(null);
   const [showReceiptModal, setShowReceiptModal] = useState(false);
+
+  // Pending Payment Resolution Modal
+  const [settleSale, setSettleSale] = useState(null);
+  const [settleChapaTxs, setSettleChapaTxs] = useState([]);
+  const [settleLoading, setSettleLoading] = useState(false);
+  const [settleActionLoading, setSettleActionLoading] = useState(false);
+  const [settleMethod, setSettleMethod] = useState('cash');
+  const [settleError, setSettleError] = useState('');
 
   const loadSales = useCallback(async () => {
     setIsLoading(true);
@@ -85,6 +94,109 @@ export default function SalesPage() {
       setErrorMessage(err.message || 'Failed to load receipt');
     } finally {
       setIsLoading(false);
+    }
+  }
+
+  // Handle Pending Payment Resolution
+  async function handleOpenSettle(sale) {
+    setSettleSale(sale);
+    setSettleError('');
+    setSettleLoading(true);
+    try {
+      const res = await chapaApi.getTransactions('sale', sale.id);
+      setSettleChapaTxs(res.data?.data || res.data || []);
+    } catch {
+      setSettleChapaTxs([]);
+    } finally {
+      setSettleLoading(false);
+    }
+  }
+
+  async function handleVerifyPendingChapa(txRef) {
+    setSettleActionLoading(true);
+    setSettleError('');
+    try {
+      const res = await chapaApi.verify(txRef);
+      const data = res.data?.data || res.data;
+      if (data?.verified && data?.payment) {
+        setSuccessMessage(`Payment for sale ${settleSale.sale_number} verified and settled!`);
+        const saleId = settleSale.id;
+        setSettleSale(null);
+        await loadSales();
+        handleViewReceipt(saleId);
+      } else {
+        setSettleError(data?.message || 'Chapa reported this transaction has not been completed.');
+        const txRes = await chapaApi.getTransactions('sale', settleSale.id);
+        setSettleChapaTxs(txRes.data?.data || txRes.data || []);
+      }
+    } catch (err) {
+      setSettleError(err?.response?.data?.error?.message || err.message || 'Verification failed');
+    } finally {
+      setSettleActionLoading(false);
+    }
+  }
+
+  async function handleReinitiateChapa(sale) {
+    setSettleActionLoading(true);
+    setSettleError('');
+    try {
+      const res = await chapaApi.initialize({
+        referenceType: 'sale',
+        referenceId: sale.id,
+        amount: Number(sale.total_amount),
+        customerEmail: sale.customer_email || undefined,
+        customerPhone: sale.customer_phone || undefined,
+        returnUrl: `${window.location.origin}/payments/chapa/success`,
+      });
+      const data = res.data?.data || res.data;
+      if (data?.checkoutUrl) {
+        window.open(data.checkoutUrl, '_blank', 'noopener,noreferrer');
+      }
+      setSuccessMessage('New Chapa checkout window opened.');
+      const txRes = await chapaApi.getTransactions('sale', sale.id);
+      setSettleChapaTxs(txRes.data?.data || txRes.data || []);
+    } catch (err) {
+      setSettleError(err?.response?.data?.error?.message || err.message || 'Failed to initialize Chapa payment');
+    } finally {
+      setSettleActionLoading(false);
+    }
+  }
+
+  async function handleManualSettle(sale) {
+    setSettleActionLoading(true);
+    setSettleError('');
+    try {
+      await paymentsApi.create({
+        referenceType: 'sale',
+        referenceId: sale.id,
+        amount: Number(sale.total_amount),
+        paymentMethod: settleMethod,
+        status: 'completed',
+      });
+      setSuccessMessage(`Sale ${sale.sale_number} marked paid and completed via ${settleMethod}.`);
+      const saleId = sale.id;
+      setSettleSale(null);
+      await loadSales();
+      handleViewReceipt(saleId);
+    } catch (err) {
+      setSettleError(err?.response?.data?.error?.message || err.message || 'Failed to settle payment');
+    } finally {
+      setSettleActionLoading(false);
+    }
+  }
+
+  async function handleCancelPendingSale(sale) {
+    setSettleActionLoading(true);
+    setSettleError('');
+    try {
+      await salesApi.cancel(sale.id, 'Cancelled during payment resolution');
+      setSuccessMessage(`Sale ${sale.sale_number} has been cancelled.`);
+      setSettleSale(null);
+      loadSales();
+    } catch (err) {
+      setSettleError(err?.response?.data?.error?.message || err.message || 'Failed to cancel sale');
+    } finally {
+      setSettleActionLoading(false);
     }
   }
 
@@ -202,6 +314,16 @@ export default function SalesPage() {
                     <StatusBadge status={sale.status} />
                   </td>
                   <td className="py-3 px-4 text-right space-x-2">
+                    {sale.status === 'payment_pending' && (
+                      <button
+                        type="button"
+                        onClick={() => handleOpenSettle(sale)}
+                        className="px-2.5 py-1 text-xs font-semibold text-purple-700 hover:text-purple-900 bg-purple-50 hover:bg-purple-100 border border-purple-200 rounded-lg transition"
+                      >
+                        Verify / Settle
+                      </button>
+                    )}
+
                     <button
                       type="button"
                       onClick={() => handleViewReceipt(sale.id)}
@@ -368,6 +490,176 @@ export default function SalesPage() {
                 type="button"
                 onClick={() => setShowReceiptModal(false)}
                 className="flex-1 py-2 px-4 bg-blue-600 hover:bg-blue-700 text-white font-semibold text-sm rounded-xl transition"
+              >
+                Close
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Settle Pending Payment Modal */}
+      {settleSale && (
+        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-3xl shadow-2xl max-w-lg w-full p-6 flex flex-col max-h-[90vh] overflow-y-auto space-y-4">
+            <div className="flex justify-between items-start border-b border-slate-100 pb-3">
+              <div>
+                <h3 className="font-black text-lg text-slate-800">Resolve Pending Payment</h3>
+                <p className="text-xs text-slate-500 font-mono mt-0.5">{settleSale.sale_number}</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSettleSale(null)}
+                className="text-slate-400 hover:text-slate-600 p-1 rounded-lg"
+              >
+                ✕
+              </button>
+            </div>
+
+            {settleError && (
+              <div className="p-3 bg-rose-50 border border-rose-200 text-rose-700 text-xs rounded-xl">
+                {settleError}
+              </div>
+            )}
+
+            {/* Sale Summary Banner */}
+            <div className="p-3.5 bg-slate-50 border border-slate-200 rounded-2xl flex justify-between items-center text-xs">
+              <div>
+                <span className="text-slate-500 block">Customer</span>
+                <span className="font-semibold text-slate-800">{settleSale.customer_name || 'Walk-in Customer'}</span>
+              </div>
+              <div className="text-right">
+                <span className="text-slate-500 block">Total Due</span>
+                <span className="font-black text-emerald-600 text-base font-mono">
+                  ETB {Number(settleSale.total_amount).toFixed(2)}
+                </span>
+              </div>
+            </div>
+
+            {/* Chapa Section */}
+            <div className="border border-emerald-200 bg-emerald-50/50 rounded-2xl p-4 space-y-3">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
+                  <span className="w-4 h-4 rounded bg-emerald-600 text-white text-[9px] font-black inline-flex items-center justify-center">CP</span>
+                  Chapa Gateway Status
+                </span>
+                <span className="text-[10px] text-emerald-800 font-semibold uppercase bg-emerald-100 px-2 py-0.5 rounded">
+                  Telebirr • CBE • Cards
+                </span>
+              </div>
+
+              {settleLoading ? (
+                <div className="text-xs text-slate-500 py-3 text-center">Loading transactions...</div>
+              ) : settleChapaTxs.length > 0 ? (
+                <div className="space-y-2">
+                  {settleChapaTxs.map((tx) => (
+                    <div key={tx.id} className="p-3 bg-white rounded-xl border border-slate-200 text-xs space-y-1.5">
+                      <div className="flex justify-between items-center">
+                        <span className="font-mono text-[11px] font-semibold text-slate-700">{tx.tx_ref}</span>
+                        <span className={`text-[10px] font-bold uppercase px-2 py-0.5 rounded-full ${
+                          tx.status === 'success'
+                            ? 'bg-emerald-100 text-emerald-800'
+                            : tx.status === 'pending'
+                            ? 'bg-amber-100 text-amber-800'
+                            : 'bg-rose-100 text-rose-800'
+                        }`}>
+                          {tx.status}
+                        </span>
+                      </div>
+                      <div className="flex justify-between text-[11px] text-slate-500">
+                        <span>Amount: ETB {Number(tx.amount).toFixed(2)}</span>
+                        <span>{new Date(tx.created_at).toLocaleTimeString()}</span>
+                      </div>
+                      <div className="flex items-center gap-2 pt-1 border-t border-slate-100">
+                        {tx.checkout_url && (
+                          <a
+                            href={tx.checkout_url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="text-xs text-blue-600 hover:text-blue-800 underline font-medium"
+                          >
+                            Open Link ↗
+                          </a>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => handleVerifyPendingChapa(tx.tx_ref)}
+                          disabled={settleActionLoading}
+                          className="ml-auto px-3 py-1 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-lg transition"
+                        >
+                          {settleActionLoading ? 'Verifying...' : 'Verify This Payment'}
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                  <button
+                    type="button"
+                    onClick={() => handleReinitiateChapa(settleSale)}
+                    disabled={settleActionLoading}
+                    className="w-full py-2 bg-emerald-600/10 hover:bg-emerald-600/20 text-emerald-800 border border-emerald-300 text-xs font-bold rounded-xl transition"
+                  >
+                    + Generate New Chapa Checkout Link
+                  </button>
+                </div>
+              ) : (
+                <div className="text-center py-2 space-y-2">
+                  <p className="text-xs text-slate-600">No active Chapa checkout found for this sale.</p>
+                  <button
+                    type="button"
+                    onClick={() => handleReinitiateChapa(settleSale)}
+                    disabled={settleActionLoading}
+                    className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl transition shadow-xs"
+                  >
+                    Initiate Chapa Checkout
+                  </button>
+                </div>
+              )}
+            </div>
+
+            {/* Manual Settlement Section */}
+            <div className="border border-slate-200 bg-white rounded-2xl p-4 space-y-3">
+              <span className="text-xs font-bold text-slate-800 block">
+                Manual Settlement (Cash / Card / Bank)
+              </span>
+              <p className="text-[11px] text-slate-500">
+                If customer completed payment outside Chapa or in Cash, record it directly to complete this sale.
+              </p>
+              <div className="flex gap-2">
+                <select
+                  value={settleMethod}
+                  onChange={(e) => setSettleMethod(e.target.value)}
+                  className="flex-1 border border-slate-300 rounded-xl px-3 py-2 text-xs bg-white focus:ring-2 focus:ring-blue-500"
+                >
+                  <option value="cash">Cash Payment</option>
+                  <option value="card">Card / POS Terminal</option>
+                  <option value="bank_transfer">Direct Bank Transfer</option>
+                  <option value="mobile_money">Mobile Money (Telebirr/CBE)</option>
+                </select>
+                <button
+                  type="button"
+                  onClick={() => handleManualSettle(settleSale)}
+                  disabled={settleActionLoading}
+                  className="px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold rounded-xl transition shadow-xs"
+                >
+                  {settleActionLoading ? 'Settling...' : 'Settle Now'}
+                </button>
+              </div>
+            </div>
+
+            {/* Cancel Unpaid Sale */}
+            <div className="pt-2 flex justify-between items-center text-xs">
+              <button
+                type="button"
+                onClick={() => handleCancelPendingSale(settleSale)}
+                disabled={settleActionLoading}
+                className="text-rose-600 hover:text-rose-800 underline font-medium"
+              >
+                Cancel Unpaid Sale
+              </button>
+              <button
+                type="button"
+                onClick={() => setSettleSale(null)}
+                className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold rounded-xl"
               >
                 Close
               </button>

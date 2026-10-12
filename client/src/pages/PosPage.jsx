@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { salesApi } from '../features/sales/api.js';
-import { paymentsApi, receivablesApi } from '../features/finance/api.js';
+import { paymentsApi, receivablesApi, chapaApi } from '../features/finance/api.js';
 import { branchesApi } from '../features/organizations/api.js';
 import { customersApi } from '../features/partners/api.js';
 import { useAuth } from '../features/auth/AuthContext.jsx';
@@ -50,13 +50,26 @@ export default function PosPage() {
   // Task 13: Payment & Settlement Modal State
   const [showCheckoutModal, setShowCheckoutModal] = useState(false);
   const [paymentMode, setPaymentMode] = useState('immediate'); // 'immediate' | 'credit'
-  const [paymentMethod, setPaymentMethod] = useState('cash'); // 'cash' | 'card' | 'bank_transfer' | 'mobile_money'
+  const [paymentMethod, setPaymentMethod] = useState('cash'); // 'cash' | 'card' | 'bank_transfer' | 'mobile_money' | 'chapa'
   const [paymentAmountPaid, setPaymentAmountPaid] = useState('');
   const [creditDueDate, setCreditDueDate] = useState('');
   const [creditOverrideReason, setCreditOverrideReason] = useState('');
   const [customerCreditSummary, setCustomerCreditSummary] = useState(null);
   const [loadingCreditSummary, setLoadingCreditSummary] = useState(false);
   const [checkoutError, setCheckoutError] = useState('');
+
+  // Chapa Payment Gateway State
+  const [chapaLoading, setChapaLoading] = useState(false);
+  const [chapaTx, setChapaTx] = useState(null);
+  const [chapaEmail, setChapaEmail] = useState('');
+  const [chapaPhone, setChapaPhone] = useState('');
+  const [chapaVerifying, setChapaVerifying] = useState(false);
+  const [searchParams, setSearchParams] = useSearchParams();
+
+  // Daily Shift / Register Summary State
+  const [showShiftModal, setShowShiftModal] = useState(false);
+  const [shiftSummaryLoading, setShiftSummaryLoading] = useState(false);
+  const [shiftData, setShiftData] = useState(null);
 
   // Fetch branches and customers on mount
   useEffect(() => {
@@ -83,6 +96,38 @@ export default function PosPage() {
     }
     loadInitialData();
   }, [canOperatePos, user?.branch_id, user?.branch_name]);
+
+  // Handle return from Chapa redirect if URL contains tx_ref
+  useEffect(() => {
+    const txRef = searchParams.get('tx_ref');
+    if (txRef && searchParams.get('chapa') === 'true') {
+      (async () => {
+        try {
+          setIsLoading(true);
+          const res = await chapaApi.verify(txRef);
+          const data = res.data?.data || res.data;
+          if (data?.verified && data?.payment) {
+            const currentSaleId = data.payment.allocations?.[0]?.reference_id;
+            if (currentSaleId) {
+              const completedSaleRes = await salesApi.get(currentSaleId);
+              setActiveSale(completedSaleRes.data?.sale);
+              const receiptRes = await salesApi.getReceipt(currentSaleId);
+              setReceiptData(receiptRes.data?.receipt);
+              setShowReceiptModal(true);
+            }
+            setSuccessMessage(`Chapa payment (${txRef}) verified and settled successfully!`);
+            searchParams.delete('tx_ref');
+            searchParams.delete('chapa');
+            setSearchParams(searchParams, { replace: true });
+          }
+        } catch (err) {
+          setErrorMessage(err?.response?.data?.error?.message || err.message || 'Chapa return verification failed');
+        } finally {
+          setIsLoading(false);
+        }
+      })();
+    }
+  }, [searchParams]);
 
   // Real-time product search
   useEffect(() => {
@@ -373,6 +418,14 @@ export default function PosPage() {
     setPaymentMethod('cash');
     setCreditDueDate('');
     setCreditOverrideReason('');
+    setChapaTx(null);
+    setChapaVerifying(false);
+
+    // Auto-fill customer info if selected
+    const cust = customers.find((c) => String(c.id) === String(selectedCustomerId));
+    setChapaEmail(cust?.email || '');
+    setChapaPhone(cust?.phone || '');
+
     setShowCheckoutModal(true);
 
     if (selectedCustomerId) {
@@ -388,6 +441,195 @@ export default function PosPage() {
       }
     } else {
       setCustomerCreditSummary(null);
+    }
+  }
+
+  // Ensure active sale is persisted and confirmed before gateway payment
+  async function ensureSavedAndConfirmedSale() {
+    let currentSale = activeSale;
+    if (!currentSale || currentSale.status === 'draft') {
+      const payload = {
+        organizationId: user.organization_id || 1,
+        branchId: Number(selectedBranchId),
+        customerId: selectedCustomerId ? Number(selectedCustomerId) : null,
+        discountAmount: Number(discountAmount || 0),
+        notes: saleNotes,
+        lines: cartItems.map((item) => ({
+          productId: item.product.id,
+          unitId: item.unitId,
+          quantity: item.quantity,
+          unitPrice: item.unitPrice,
+          discountAmount: item.discountAmount,
+        })),
+      };
+      const res = currentSale ? await salesApi.update(currentSale.id, payload) : await salesApi.create(payload);
+      currentSale = res.data?.sale;
+      const confRes = await salesApi.confirm(currentSale.id);
+      currentSale = confRes.data?.sale;
+      setActiveSale(currentSale);
+    }
+    return currentSale;
+  }
+
+  // Initialize online Chapa transaction
+  async function handleInitializeChapa() {
+    setChapaLoading(true);
+    setCheckoutError('');
+    try {
+      const emailTrim = chapaEmail.trim();
+      if (emailTrim && !/^[^\s@]+@[^\s@]+\.[a-zA-Z]{2,}$/.test(emailTrim)) {
+        throw new Error('Please enter a valid email address (e.g. name@gmail.com)');
+      }
+
+      const currentSale = await ensureSavedAndConfirmedSale();
+      const paidAmount = parseFloat(paymentAmountPaid);
+      if (isNaN(paidAmount) || paidAmount <= 0) {
+        throw new Error('Please enter a valid payment amount greater than 0.');
+      }
+
+      const res = await chapaApi.initialize({
+        referenceType: 'sale',
+        referenceId: currentSale.id,
+        amount: paidAmount,
+        customerEmail: emailTrim || undefined,
+        customerPhone: chapaPhone.trim() || undefined,
+        returnUrl: `${window.location.origin}/payments/chapa/success`,
+      });
+
+      const txData = res.data?.data || res.data;
+      setChapaTx(txData);
+
+      if (txData?.checkoutUrl) {
+        window.open(txData.checkoutUrl, '_blank', 'noopener,noreferrer');
+      }
+    } catch (err) {
+      setCheckoutError(err?.response?.data?.error?.message || err.message || 'Failed to initialize Chapa gateway');
+    } finally {
+      setChapaLoading(false);
+    }
+  }
+
+  // Verify online Chapa transaction
+  async function handleVerifyChapaPayment(overrideTxRef) {
+    const txRefToVerify = overrideTxRef || chapaTx?.txRef;
+    if (!txRefToVerify) {
+      setCheckoutError('No active Chapa transaction reference to verify.');
+      return;
+    }
+    setChapaVerifying(true);
+    setCheckoutError('');
+    try {
+      const res = await chapaApi.verify(txRefToVerify);
+      const data = res.data?.data || res.data;
+      if (data?.verified && data?.payment) {
+        const currentSaleId = data.payment.allocations?.[0]?.reference_id || activeSale?.id;
+        if (currentSaleId) {
+          const completedSaleRes = await salesApi.get(currentSaleId);
+          setActiveSale(completedSaleRes.data?.sale);
+          const receiptRes = await salesApi.getReceipt(currentSaleId);
+          setReceiptData(receiptRes.data?.receipt);
+        }
+        setShowCheckoutModal(false);
+        setShowReceiptModal(true);
+        setSuccessMessage(`Chapa payment (${txRefToVerify}) confirmed! Sale completed.`);
+      } else {
+        setCheckoutError(data?.message || 'Payment has not been completed yet. Please finish checkout and click verify again.');
+      }
+    } catch (err) {
+      setCheckoutError(err?.response?.data?.error?.message || err.message || 'Verification failed');
+    } finally {
+      setChapaVerifying(false);
+    }
+  }
+
+  // Auto-poll Chapa transaction while checkout modal is waiting for customer payment
+  useEffect(() => {
+    if (!showCheckoutModal || !chapaTx?.txRef || chapaVerifying) return;
+
+    const pollTimer = setInterval(async () => {
+      try {
+        const res = await chapaApi.verify(chapaTx.txRef);
+        const data = res.data?.data || res.data;
+        if (data?.verified && data?.payment) {
+          clearInterval(pollTimer);
+          const currentSaleId = data.payment.allocations?.[0]?.reference_id || activeSale?.id;
+          if (currentSaleId) {
+            const completedSaleRes = await salesApi.get(currentSaleId);
+            setActiveSale(completedSaleRes.data?.sale);
+            const receiptRes = await salesApi.getReceipt(currentSaleId);
+            setReceiptData(receiptRes.data?.receipt);
+          }
+          setShowCheckoutModal(false);
+          setShowReceiptModal(true);
+          setSuccessMessage(`Chapa payment confirmed! Sale completed.`);
+          setChapaTx(null);
+        }
+      } catch {
+        // Silently continue polling
+      }
+    }, 3500);
+
+    return () => clearInterval(pollTimer);
+  }, [showCheckoutModal, chapaTx?.txRef, chapaVerifying, activeSale?.id]);
+
+  // Load and open Daily Shift / Register Summary (Z-Report)
+  async function handleOpenShiftSummary() {
+    setShowShiftModal(true);
+    setShiftSummaryLoading(true);
+    try {
+      const todayStr = new Date().toISOString().slice(0, 10);
+      const [salesRes, paymentsRes] = await Promise.all([
+        salesApi.list({ branchId: selectedBranchId, limit: 100 }),
+        paymentsApi.list({ branchId: selectedBranchId, limit: 100 }),
+      ]);
+
+      const allSales = salesRes.data?.items || salesRes.data?.sales || [];
+      const allPayments = paymentsRes.data?.items || paymentsRes.data?.payments || [];
+
+      // Filter to today's operations
+      const todaySales = allSales.filter((s) => {
+        const sDate = s.sale_date ? new Date(s.sale_date).toISOString().slice(0, 10) : '';
+        return sDate === todayStr;
+      });
+
+      const todayPayments = allPayments.filter((p) => {
+        const pDate = p.payment_date ? new Date(p.payment_date).toISOString().slice(0, 10) : '';
+        return pDate === todayStr;
+      });
+
+      const completedSales = todaySales.filter((s) => s.status === 'completed');
+      const totalSalesAmount = completedSales.reduce((acc, s) => acc + Number(s.total_amount || 0), 0);
+
+      let cashTotal = 0;
+      let chapaTotal = 0;
+      let cardTotal = 0;
+      let otherTotal = 0;
+
+      todayPayments.forEach((p) => {
+        const amt = Number(p.amount || 0);
+        if (p.payment_method === 'cash') cashTotal += amt;
+        else if (p.payment_method === 'chapa') chapaTotal += amt;
+        else if (p.payment_method === 'card') cardTotal += amt;
+        else otherTotal += amt;
+      });
+
+      setShiftData({
+        date: new Date().toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'short', day: 'numeric' }),
+        branchName: branches.find((b) => String(b.id) === String(selectedBranchId))?.name || user?.branch_name || 'Piassa Main Branch',
+        cashierName: user?.name || 'Current Cashier',
+        completedCount: completedSales.length,
+        totalSalesAmount,
+        cashTotal,
+        chapaTotal,
+        cardTotal,
+        otherTotal,
+        totalCollected: cashTotal + chapaTotal + cardTotal + otherTotal,
+        sales: completedSales.slice(0, 15),
+      });
+    } catch (err) {
+      console.error('Failed to load shift summary', err);
+    } finally {
+      setShiftSummaryLoading(false);
     }
   }
 
@@ -420,6 +662,11 @@ export default function PosPage() {
       }
 
       if (paymentMode === 'immediate') {
+        if (paymentMethod === 'chapa' && chapaTx) {
+          await handleVerifyChapaPayment();
+          return;
+        }
+
         const paidAmount = parseFloat(paymentAmountPaid);
         if (isNaN(paidAmount) || paidAmount <= 0) {
           throw new Error('Please enter a valid payment amount greater than 0.');
@@ -559,6 +806,15 @@ export default function PosPage() {
             className="px-3 py-1.5 text-xs font-medium text-slate-600 hover:text-slate-800 bg-slate-100 hover:bg-slate-200 rounded-lg transition"
           >
             New Sale (Esc)
+          </button>
+
+          <button
+            onClick={handleOpenShiftSummary}
+            type="button"
+            className="px-3 py-1.5 text-xs font-semibold text-slate-700 hover:text-slate-900 bg-slate-100 hover:bg-slate-200 border border-slate-300 rounded-lg transition"
+            title="View Daily Register Closing Summary"
+          >
+            Register Closing Summary
           </button>
         </div>
       </div>
@@ -985,8 +1241,95 @@ export default function PosPage() {
                     <option value="card">Debit / Credit Card</option>
                     <option value="bank_transfer">Bank Transfer (Manual)</option>
                     <option value="mobile_money">Mobile Money (Telebirr / CBEBirr)</option>
+                    <option value="chapa">Chapa Gateway (Online / Telebirr / Cards)</option>
                   </select>
                 </div>
+
+                {/* Chapa Payment Integration UI */}
+                {paymentMethod === 'chapa' && (
+                  <div className="p-3.5 bg-gradient-to-br from-emerald-50 via-teal-50 to-emerald-100/40 border border-emerald-200 rounded-xl space-y-3">
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-2">
+                        <span className="inline-flex items-center justify-center w-7 h-7 rounded-lg bg-emerald-600 text-white font-black text-xs shadow-xs">
+                          CP
+                        </span>
+                        <div>
+                          <span className="text-xs font-bold text-slate-800 block">Chapa Payment Gateway</span>
+                          <span className="text-[10px] text-slate-500">Telebirr • CBEBirr • Awash • Visa/Mastercard</span>
+                        </div>
+                      </div>
+                      <span className="text-[10px] font-semibold uppercase px-2 py-0.5 rounded bg-emerald-200/80 text-emerald-800">
+                        Secure Live Checkout
+                      </span>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-2">
+                      <div>
+                        <label className="block text-[11px] font-medium text-slate-700 mb-0.5">Customer Email</label>
+                        <input
+                          type="email"
+                          value={chapaEmail}
+                          onChange={(e) => setChapaEmail(e.target.value)}
+                          placeholder="customer@email.com"
+                          className="w-full border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs bg-white focus:ring-2 focus:ring-emerald-500"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[11px] font-medium text-slate-700 mb-0.5">Phone Number</label>
+                        <input
+                          type="tel"
+                          value={chapaPhone}
+                          onChange={(e) => setChapaPhone(e.target.value)}
+                          placeholder="0911223344"
+                          className="w-full border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs bg-white focus:ring-2 focus:ring-emerald-500"
+                        />
+                      </div>
+                    </div>
+
+                    {chapaTx ? (
+                      <div className="bg-white p-3 rounded-lg border border-emerald-300 space-y-2">
+                        <div className="flex justify-between items-center text-xs">
+                          <span className="text-slate-500">Transaction Ref:</span>
+                          <span className="font-mono font-bold text-slate-800 text-[11px]">{chapaTx.txRef}</span>
+                        </div>
+                        <p className="text-[11px] text-slate-600">
+                          Chapa checkout window opened. Customer can complete via Telebirr or Card on their device.
+                        </p>
+                        <div className="flex items-center gap-2 pt-1">
+                          {chapaTx.checkoutUrl && (
+                            <a
+                              href={chapaTx.checkoutUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="text-xs text-blue-600 hover:text-blue-800 underline font-medium"
+                            >
+                              Re-open Checkout Link ↗
+                            </a>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => handleVerifyChapaPayment()}
+                            disabled={chapaVerifying}
+                            className="ml-auto px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-bold transition flex items-center gap-1.5 shadow-xs"
+                          >
+                            {chapaVerifying ? 'Checking Status...' : 'Verify Payment Now'}
+                          </button>
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="pt-1">
+                        <button
+                          type="button"
+                          onClick={handleInitializeChapa}
+                          disabled={chapaLoading}
+                          className="w-full py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-lg text-xs transition flex items-center justify-center gap-2 shadow-xs"
+                        >
+                          {chapaLoading ? 'Initializing Gateway...' : 'Pay with Chapa (Open Secure Window)'}
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                )}
 
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1">
@@ -1194,6 +1537,123 @@ export default function PosPage() {
                 className="flex-1 py-2 px-4 bg-blue-600 hover:bg-blue-700 text-white font-semibold text-sm rounded-xl shadow-xs transition"
               >
                 Done / Next Sale
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Daily Register / Shift Summary Modal (Z-Report) */}
+      {showShiftModal && (
+        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-3xl shadow-2xl max-w-lg w-full p-6 flex flex-col max-h-[90vh] overflow-y-auto space-y-4">
+            <div className="flex justify-between items-start border-b border-dashed border-slate-300 pb-3 text-center w-full">
+              <div className="w-full text-center">
+                <h3 className="font-black text-xl text-slate-900 tracking-wide">ETHIOCODES PHARMACY</h3>
+                <p className="text-xs text-slate-500 font-semibold uppercase mt-0.5 tracking-wider">
+                  Daily Register Closing • Shift Z-Report
+                </p>
+                <p className="text-xs text-slate-400 mt-1">
+                  {shiftData?.branchName || 'Branch'} • {shiftData?.date || new Date().toDateString()}
+                </p>
+                <p className="text-[11px] text-slate-400">Cashier: <strong>{shiftData?.cashierName || user?.name}</strong></p>
+              </div>
+            </div>
+
+            {shiftSummaryLoading ? (
+              <div className="py-12 text-center text-xs text-slate-500">
+                <div className="animate-spin h-6 w-6 border-2 border-blue-600 border-t-transparent rounded-full mx-auto mb-2"></div>
+                Aggregating daily register transactions...
+              </div>
+            ) : shiftData ? (
+              <div className="space-y-4 text-xs">
+                {/* Gross Summary KPI Cards */}
+                <div className="grid grid-cols-2 gap-2">
+                  <div className="bg-slate-50 border border-slate-200 rounded-2xl p-3 text-center">
+                    <span className="text-[11px] text-slate-500 block">Total Completed Sales</span>
+                    <span className="text-xl font-black text-slate-900 font-mono mt-0.5 block">
+                      {shiftData.completedCount}
+                    </span>
+                  </div>
+                  <div className="bg-emerald-50 border border-emerald-200 rounded-2xl p-3 text-center">
+                    <span className="text-[11px] text-emerald-700 block font-medium">Gross Revenue Today</span>
+                    <span className="text-xl font-black text-emerald-700 font-mono mt-0.5 block">
+                      ETB {Number(shiftData.totalSalesAmount || 0).toFixed(2)}
+                    </span>
+                  </div>
+                </div>
+
+                {/* Collections by Payment Method */}
+                <div className="bg-white border border-slate-200 rounded-2xl p-3.5 space-y-2">
+                  <span className="font-bold text-slate-800 text-xs block border-b border-slate-100 pb-1.5">
+                    Tendered Collections Breakdown
+                  </span>
+                  <div className="space-y-1.5 text-xs">
+                    <div className="flex justify-between items-center py-0.5">
+                      <span className="text-slate-600">Cash in Drawer:</span>
+                      <span className="font-mono font-bold text-slate-800">
+                        ETB {Number(shiftData.cashTotal || 0).toFixed(2)}
+                      </span>
+                    </div>
+
+                    <div className="flex justify-between items-center py-0.5">
+                      <span className="text-slate-600">Chapa (Telebirr / CBE / Cards):</span>
+                      <span className="font-mono font-bold text-emerald-600">
+                        ETB {Number(shiftData.chapaTotal || 0).toFixed(2)}
+                      </span>
+                    </div>
+
+                    <div className="flex justify-between items-center py-0.5">
+                      <span className="text-slate-600">POS Debit / Credit Cards:</span>
+                      <span className="font-mono font-bold text-slate-800">
+                        ETB {Number(shiftData.cardTotal || 0).toFixed(2)}
+                      </span>
+                    </div>
+
+                    <div className="flex justify-between items-center pt-2 border-t border-dashed border-slate-200 font-bold text-slate-900 text-sm">
+                      <span>Total Tendered:</span>
+                      <span className="font-mono text-emerald-600">
+                        ETB {Number(shiftData.totalCollected || 0).toFixed(2)}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Recent Shift Transactions */}
+                {shiftData.sales?.length > 0 && (
+                  <div className="space-y-1.5">
+                    <span className="font-bold text-slate-700 text-xs block">
+                      Today's Completed Sales Register ({shiftData.sales.length})
+                    </span>
+                    <div className="max-h-36 overflow-y-auto space-y-1 pr-1">
+                      {shiftData.sales.map((s) => (
+                        <div key={s.id} className="p-2 bg-slate-50 border border-slate-100 rounded-lg flex justify-between items-center text-[11px]">
+                          <span className="font-mono font-medium text-slate-700">{s.sale_number}</span>
+                          <span className="text-slate-500">{new Date(s.sale_date).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
+                          <span className="font-mono font-bold text-slate-900">ETB {Number(s.total_amount).toFixed(2)}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+            ) : null}
+
+            {/* Actions */}
+            <div className="pt-3 border-t border-slate-200 flex gap-2">
+              <button
+                type="button"
+                onClick={() => window.print()}
+                className="flex-1 py-2.5 px-4 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-xs rounded-xl transition"
+              >
+                Print Register Report
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowShiftModal(false)}
+                className="flex-1 py-2.5 px-4 bg-slate-900 hover:bg-slate-800 text-white font-semibold text-xs rounded-xl transition"
+              >
+                Close Summary
               </button>
             </div>
           </div>

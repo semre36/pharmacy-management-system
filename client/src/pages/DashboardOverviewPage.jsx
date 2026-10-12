@@ -70,7 +70,7 @@ export default function DashboardOverviewPage() {
 
   // Dynamic live metric values directly from database
   const totalSales = Number(liveData?.sales?.totalSalesAmount || 0);
-  const completedSalesCount = Number(liveData?.sales?.completedCount || (liveData?.sales ? 0 : 42));
+  const completedSalesCount = Number(liveData?.sales?.completedCount || 0);
   const totalPurchases = Number(liveData?.procurement?.totalPurchased || 0);
   const totalProfit = totalSales - totalPurchases > 0 ? totalSales - totalPurchases : 0;
   const averageSaleValue = Number(
@@ -78,11 +78,11 @@ export default function DashboardOverviewPage() {
   );
 
   const availQty = Number(liveData?.inventory?.availableQuantity || 0);
-  const physicalQty = Number(liveData?.inventory?.physicalQuantity || (availQty || 1245));
-  const lowStockCount = Number(liveData?.inventory?.lowStockCount ?? 3);
-  const stockoutCount = Number(liveData?.inventory?.stockoutCount ?? 1);
-  const nearExpiryCount = Number(liveData?.inventory?.nearExpiryBatchCount ?? 4);
-  const expiredCount = Number(liveData?.inventory?.expiredBatchCount ?? 2);
+  const physicalQty = Number(liveData?.inventory?.physicalQuantity || availQty);
+  const lowStockCount = Number(liveData?.inventory?.lowStockCount || 0);
+  const stockoutCount = Number(liveData?.inventory?.stockoutCount || 0);
+  const nearExpiryCount = Number(liveData?.inventory?.nearExpiryBatchCount || 0);
+  const expiredCount = Number(liveData?.inventory?.expiredBatchCount || 0);
 
   const totalCollected = Number(liveData?.finance?.totalCollected || 0);
   const outstandingReceivables = Number(liveData?.finance?.totalOutstandingReceivables || 0);
@@ -150,12 +150,7 @@ export default function DashboardOverviewPage() {
         days: b.days_remaining,
         severity: b.days_remaining <= 30 ? 'critical' : 'warning',
       }))
-    : [
-        { name: 'Paracetamol 500mg', batch: 'AMX123', date: '2026-10-20', days: 9, severity: 'critical' },
-        { name: 'Amoxicillin 250mg', batch: 'CET456', date: '2026-11-14', days: 34, severity: 'warning' },
-        { name: 'Omeprazole 20mg', batch: 'OME789', date: '2026-12-10', days: 60, severity: 'warning' },
-        { name: 'Azithromycin 500mg', batch: 'AZI321', date: '2026-12-25', days: 75, severity: 'warning' },
-      ];
+    : [];
 
   // Real Recent Sales from Database
   const recentTransactions = (liveData?.recentSales?.length > 0)
@@ -167,10 +162,7 @@ export default function DashboardOverviewPage() {
         status: s.payment_status === 'paid' ? 'Paid' : s.payment_status === 'partially_paid' ? 'Partial' : 'Pending',
         statusColor: s.payment_status === 'paid' ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700',
       }))
-    : [
-        { id: 'SALE-2026-0001', customer: 'Walk-in Customer', time: 'Today', amount: '180.00 ETB', status: 'Paid', statusColor: 'bg-emerald-100 text-emerald-700' },
-        { id: 'SALE-2026-0002', customer: 'Abebe Kebede', time: 'Today', amount: '450.00 ETB', status: 'Paid', statusColor: 'bg-emerald-100 text-emerald-700' },
-      ];
+    : [];
 
   // Real Recent Clinical Dispensings
   const recentDispensingsList = (liveData?.recentDispensings?.length > 0)
@@ -186,31 +178,28 @@ export default function DashboardOverviewPage() {
           ? 'bg-purple-100 text-purple-700'
           : 'bg-blue-100 text-blue-700',
       }))
-    : [
-        { id: 'DSP-202610-001', patient: 'Tigist Alemu (PT-0012)', rxNumber: 'RX-2026-004', time: 'Today', status: 'STOCK ALLOCATED', statusColor: 'bg-blue-100 text-blue-700' },
-        { id: 'DSP-202610-002', patient: 'Kassahun Tadesse (PT-0018)', rxNumber: 'RX-2026-009', time: 'Today', status: 'PENDING VERIFY', statusColor: 'bg-purple-100 text-purple-700' },
-      ];
+    : [];
 
   // Stock Summary Donut Calculations (Real Dynamic Values)
-  const totalStockItems = (availQty + lowStockCount + stockoutCount + expiredCount) || 856;
-  const inStockUnits = availQty || 556;
-  const lowStockUnits = lowStockCount || 197;
-  const outStockUnits = stockoutCount || 68;
-  const expiredUnits = expiredCount || 35;
-  const stockSumTotal = inStockUnits + lowStockUnits + outStockUnits + expiredUnits || 1;
-  const inStockDash = Math.max(10, Math.round((inStockUnits / stockSumTotal) * 239));
-  const lowStockDash = Math.round((lowStockUnits / stockSumTotal) * 239);
-  const outStockDash = Math.round((outStockUnits / stockSumTotal) * 239);
+  const totalStockItems = availQty + lowStockCount + stockoutCount + expiredCount;
+  const inStockUnits = availQty;
+  const lowStockUnits = lowStockCount;
+  const outStockUnits = stockoutCount;
+  const expiredUnits = expiredCount;
+  const stockSumTotal = inStockUnits + lowStockUnits + outStockUnits + expiredUnits;
+  const inStockDash = stockSumTotal > 0 ? Math.round((inStockUnits / stockSumTotal) * 239) : 0;
+  const lowStockDash = stockSumTotal > 0 ? Math.round((lowStockUnits / stockSumTotal) * 239) : 0;
+  const outStockDash = stockSumTotal > 0 ? Math.round((outStockUnits / stockSumTotal) * 239) : 0;
 
   // Payment Overview Donut Calculations (Real Dynamic Values)
-  const totalPayAmount = (totalCollected + outstandingReceivables + totalRefunded) || (totalSales || 36550);
-  const payCollectedVal = totalCollected || (totalSales ? totalSales * 0.78 : 28450);
-  const payOutstandingVal = outstandingReceivables || (totalSales ? totalSales * 0.17 : 6250);
-  const payRefundedVal = totalRefunded || 1850;
-  const totalPayCalc = payCollectedVal + payOutstandingVal + payRefundedVal || 1;
-  const payReceivedDash = Math.max(10, Math.round((payCollectedVal / totalPayCalc) * 239));
-  const payPendingDash = Math.round((payOutstandingVal / totalPayCalc) * 239);
-  const realizedPct = Math.round((payCollectedVal / totalPayCalc) * 100);
+  const totalPayAmount = totalCollected + outstandingReceivables + totalRefunded;
+  const payCollectedVal = totalCollected;
+  const payOutstandingVal = outstandingReceivables;
+  const payRefundedVal = totalRefunded;
+  const totalPayCalc = payCollectedVal + payOutstandingVal + payRefundedVal;
+  const payReceivedDash = totalPayCalc > 0 ? Math.round((payCollectedVal / totalPayCalc) * 239) : 0;
+  const payPendingDash = totalPayCalc > 0 ? Math.round((payOutstandingVal / totalPayCalc) * 239) : 0;
+  const realizedPct = totalPayCalc > 0 ? Math.round((payCollectedVal / totalPayCalc) * 100) : 0;
 
   return (
     <div className="space-y-6 select-none">
@@ -317,7 +306,7 @@ export default function DashboardOverviewPage() {
           </div>
           <div className="mt-3">
             <div className="text-2xl font-extrabold text-slate-900 tracking-tight">
-              {isClinical ? (activeDispensings || preparationQueue || 2) : formatETB(totalPurchases)}
+              {isClinical ? (activeDispensings || preparationQueue) : formatETB(totalPurchases)}
             </div>
             <div className="text-[11px] text-slate-500 font-medium mt-1">
               {isClinical
@@ -344,7 +333,7 @@ export default function DashboardOverviewPage() {
           </div>
           <div className="mt-3">
             <div className="text-2xl font-extrabold text-slate-900 tracking-tight">
-              {isClinical ? (verificationQueue || 1) : formatETB(totalProfit)}
+              {isClinical ? verificationQueue : formatETB(totalProfit)}
             </div>
             <div className="text-[11px] text-slate-500 font-medium mt-1">
               {isClinical
@@ -371,7 +360,7 @@ export default function DashboardOverviewPage() {
           </div>
           <div className="mt-3">
             <div className="text-2xl font-extrabold text-slate-900 tracking-tight">
-              {availQty > 0 ? `${availQty.toLocaleString()} units` : '1,245 units'}
+              {`${availQty.toLocaleString()} units`}
             </div>
             <div className="text-[11px] text-slate-500 font-medium mt-1">
               Active Dispensary & Stores
@@ -646,28 +635,28 @@ export default function DashboardOverviewPage() {
                 <div className="flex items-center justify-between">
                   <span className="flex items-center gap-2 text-slate-600">
                     <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 pointer-events-none" />
-                    In Stock ({Math.round((inStockUnits / stockSumTotal) * 100)}%)
+                    In Stock ({stockSumTotal > 0 ? Math.round((inStockUnits / stockSumTotal) * 100) : 0}%)
                   </span>
                   <span className="font-bold text-slate-900">{inStockUnits.toLocaleString()}</span>
                 </div>
                 <div className="flex items-center justify-between">
                   <span className="flex items-center gap-2 text-slate-600">
                     <span className="w-2.5 h-2.5 rounded-full bg-amber-500 pointer-events-none" />
-                    Low Stock ({Math.round((lowStockUnits / stockSumTotal) * 100)}%)
+                    Low Stock ({stockSumTotal > 0 ? Math.round((lowStockUnits / stockSumTotal) * 100) : 0}%)
                   </span>
                   <span className="font-bold text-slate-900">{lowStockUnits.toLocaleString()}</span>
                 </div>
                 <div className="flex items-center justify-between">
                   <span className="flex items-center gap-2 text-slate-600">
                     <span className="w-2.5 h-2.5 rounded-full bg-rose-500 pointer-events-none" />
-                    Out of Stock ({Math.round((outStockUnits / stockSumTotal) * 100)}%)
+                    Out of Stock ({stockSumTotal > 0 ? Math.round((outStockUnits / stockSumTotal) * 100) : 0}%)
                   </span>
                   <span className="font-bold text-slate-900">{outStockUnits.toLocaleString()}</span>
                 </div>
                 <div className="flex items-center justify-between">
                   <span className="flex items-center gap-2 text-slate-600">
                     <span className="w-2.5 h-2.5 rounded-full bg-slate-400 pointer-events-none" />
-                    Expired ({Math.round((expiredUnits / stockSumTotal) * 100)}%)
+                    Expired ({stockSumTotal > 0 ? Math.round((expiredUnits / stockSumTotal) * 100) : 0}%)
                   </span>
                   <span className="font-bold text-slate-900">{expiredUnits.toLocaleString()}</span>
                 </div>
@@ -703,25 +692,31 @@ export default function DashboardOverviewPage() {
           </div>
 
           <div className="mt-3 divide-y divide-slate-100">
-            {expiryAlerts.map((exp, idx) => (
-              <div key={idx} className="py-2.5 flex items-center justify-between">
-                <div>
-                  <h4 className="text-xs font-bold text-slate-900 leading-tight">{exp.name}</h4>
-                  <p className="text-[11px] text-slate-400 mt-0.5">
-                    Batch: <span className="font-mono text-slate-600 font-medium">{exp.batch}</span> • Exp: {exp.date}
-                  </p>
+            {expiryAlerts.length > 0 ? (
+              expiryAlerts.map((exp, idx) => (
+                <div key={idx} className="py-2.5 flex items-center justify-between">
+                  <div>
+                    <h4 className="text-xs font-bold text-slate-900 leading-tight">{exp.name}</h4>
+                    <p className="text-[11px] text-slate-400 mt-0.5">
+                      Batch: <span className="font-mono text-slate-600 font-medium">{exp.batch}</span> • Exp: {exp.date}
+                    </p>
+                  </div>
+                  <span
+                    className={`px-2.5 py-1 rounded-lg text-[10px] font-black tracking-tight shrink-0 ${
+                      exp.days <= 15
+                        ? 'bg-rose-100 text-rose-700 border border-rose-200'
+                        : 'bg-amber-100 text-amber-700 border border-amber-200'
+                    }`}
+                  >
+                    {exp.days} days left
+                  </span>
                 </div>
-                <span
-                  className={`px-2.5 py-1 rounded-lg text-[10px] font-black tracking-tight shrink-0 ${
-                    exp.days <= 15
-                      ? 'bg-rose-100 text-rose-700 border border-rose-200'
-                      : 'bg-amber-100 text-amber-700 border border-amber-200'
-                  }`}
-                >
-                  {exp.days} days left
-                </span>
+              ))
+            ) : (
+              <div className="py-8 text-center text-xs text-slate-400">
+                No medications expiring soon.
               </div>
-            ))}
+            )}
           </div>
 
           <div className="mt-4 pt-3 border-t border-slate-100">
@@ -751,49 +746,61 @@ export default function DashboardOverviewPage() {
 
           <div className="mt-3 divide-y divide-slate-100">
             {isClinical ? (
-              recentDispensingsList.map((dsp, idx) => (
-                <div key={idx} className="py-2.5 flex items-center justify-between">
-                  <div className="flex items-center gap-3">
-                    <div className="w-8 h-8 rounded-xl bg-blue-50 text-blue-600 font-bold text-xs flex items-center justify-center shrink-0 pointer-events-none">
-                      Rx
+              recentDispensingsList.length > 0 ? (
+                recentDispensingsList.map((dsp, idx) => (
+                  <div key={idx} className="py-2.5 flex items-center justify-between">
+                    <div className="flex items-center gap-3">
+                      <div className="w-8 h-8 rounded-xl bg-blue-50 text-blue-600 font-bold text-xs flex items-center justify-center shrink-0 pointer-events-none">
+                        Rx
+                      </div>
+                      <div>
+                        <h4 className="text-xs font-bold text-slate-900 leading-tight">{dsp.id}</h4>
+                        <p className="text-[11px] text-slate-400">
+                          {dsp.patient} • <span className="text-slate-500">{dsp.rxNumber}</span>
+                        </p>
+                      </div>
                     </div>
-                    <div>
-                      <h4 className="text-xs font-bold text-slate-900 leading-tight">{dsp.id}</h4>
-                      <p className="text-[11px] text-slate-400">
-                        {dsp.patient} • <span className="text-slate-500">{dsp.rxNumber}</span>
-                      </p>
+                    <div className="text-right flex flex-col items-end">
+                      <span className="text-xs font-black text-slate-900">{dsp.time}</span>
+                      <span className={`mt-0.5 px-2 py-0.5 rounded text-[10px] font-bold ${dsp.statusColor}`}>
+                        {dsp.status}
+                      </span>
                     </div>
                   </div>
-                  <div className="text-right flex flex-col items-end">
-                    <span className="text-xs font-black text-slate-900">{dsp.time}</span>
-                    <span className={`mt-0.5 px-2 py-0.5 rounded text-[10px] font-bold ${dsp.statusColor}`}>
-                      {dsp.status}
-                    </span>
-                  </div>
+                ))
+              ) : (
+                <div className="py-8 text-center text-xs text-slate-400">
+                  No dispensing activity recorded today.
                 </div>
-              ))
+              )
             ) : (
-              recentTransactions.map((tx, idx) => (
-                <div key={idx} className="py-2.5 flex items-center justify-between">
-                  <div className="flex items-center gap-3">
-                    <div className="w-8 h-8 rounded-xl bg-slate-100 text-slate-600 font-bold text-xs flex items-center justify-center shrink-0 pointer-events-none">
-                      TX
+              recentTransactions.length > 0 ? (
+                recentTransactions.map((tx, idx) => (
+                  <div key={idx} className="py-2.5 flex items-center justify-between">
+                    <div className="flex items-center gap-3">
+                      <div className="w-8 h-8 rounded-xl bg-slate-100 text-slate-600 font-bold text-xs flex items-center justify-center shrink-0 pointer-events-none">
+                        TX
+                      </div>
+                      <div>
+                        <h4 className="text-xs font-bold text-slate-900 leading-tight">{tx.id}</h4>
+                        <p className="text-[11px] text-slate-400">
+                          {tx.customer} • <span className="text-slate-500">{tx.time}</span>
+                        </p>
+                      </div>
                     </div>
-                    <div>
-                      <h4 className="text-xs font-bold text-slate-900 leading-tight">{tx.id}</h4>
-                      <p className="text-[11px] text-slate-400">
-                        {tx.customer} • <span className="text-slate-500">{tx.time}</span>
-                      </p>
+                    <div className="text-right flex flex-col items-end">
+                      <span className="text-xs font-black text-slate-900">{tx.amount}</span>
+                      <span className={`mt-0.5 px-2 py-0.5 rounded text-[10px] font-bold ${tx.statusColor}`}>
+                        {tx.status}
+                      </span>
                     </div>
                   </div>
-                  <div className="text-right flex flex-col items-end">
-                    <span className="text-xs font-black text-slate-900">{tx.amount}</span>
-                    <span className={`mt-0.5 px-2 py-0.5 rounded text-[10px] font-bold ${tx.statusColor}`}>
-                      {tx.status}
-                    </span>
-                  </div>
+                ))
+              ) : (
+                <div className="py-8 text-center text-xs text-slate-400">
+                  No sales transactions recorded today.
                 </div>
-              ))
+              )
             )}
           </div>
         </div>
@@ -887,37 +894,37 @@ export default function DashboardOverviewPage() {
           <div className="px-3">
             <p className="text-xs text-slate-400 font-medium">Monthly Revenue</p>
             <p className="text-lg font-black text-slate-900 mt-1">
-              {formatETB(totalSales || 45250)}
+              {formatETB(totalSales)}
             </p>
-            <p className="text-[11px] text-emerald-600 font-semibold mt-0.5">+12.5% vs target</p>
+            <p className="text-[11px] text-slate-400 font-medium mt-0.5">Current month</p>
           </div>
           <div className="px-3 pt-3 sm:pt-0">
             <p className="text-xs text-slate-400 font-medium">Total Expenses / Procurement</p>
             <p className="text-lg font-black text-slate-900 mt-1">
-              {formatETB(totalPurchases || 22680)}
+              {formatETB(totalPurchases)}
             </p>
-            <p className="text-[11px] text-slate-500 font-medium mt-0.5">Procurement & ops</p>
+            <p className="text-[11px] text-slate-400 font-medium mt-0.5">Procurement & ops</p>
           </div>
           <div className="px-3 pt-3 sm:pt-0">
             <p className="text-xs text-slate-400 font-medium">Net Profit Margin</p>
-            <p className="text-lg font-black text-emerald-600 mt-1">
-              {totalSales > 0 ? `${(((totalSales - totalPurchases) / totalSales) * 100).toFixed(1)}%` : '49.8%'}
+            <p className="text-lg font-black text-slate-900 mt-1">
+              {totalSales > 0 ? `${(((totalSales - totalPurchases) / totalSales) * 100).toFixed(1)}%` : '0.0%'}
             </p>
-            <p className="text-[11px] text-emerald-600 font-semibold mt-0.5">Strong margin</p>
+            <p className="text-[11px] text-slate-400 font-medium mt-0.5">Calculated margin</p>
           </div>
           <div className="px-3 pt-3 sm:pt-0">
             <p className="text-xs text-slate-400 font-medium">Average Order Value</p>
             <p className="text-lg font-black text-slate-900 mt-1">
-              {formatETB(averageSaleValue || 36.35)}
+              {formatETB(averageSaleValue)}
             </p>
-            <p className="text-[11px] text-slate-500 font-medium mt-0.5">
+            <p className="text-[11px] text-slate-400 font-medium mt-0.5">
               {completedSalesCount.toLocaleString()} orders
             </p>
           </div>
           <div className="px-3 pt-3 sm:pt-0">
             <p className="text-xs text-slate-400 font-medium">Active Prescription Fills</p>
             <p className="text-lg font-black text-blue-600 mt-1">
-              {(pendingPrescriptions + activeDispensings) > 0 ? (pendingPrescriptions + activeDispensings) : 482}
+              {(pendingPrescriptions + activeDispensings)}
             </p>
             <p className="text-[11px] text-blue-600 font-semibold mt-0.5">Clinical volume</p>
           </div>

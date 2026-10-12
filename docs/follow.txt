@@ -1,0 +1,456 @@
+================================================================================
+KOMBOLCHA CITY PHARMACY - SYSTEM OPERATIONAL & WORKFLOW GUIDE (FOLLOW.TXT)
+================================================================================
+Document: docs/follow.txt
+Application: Pharmacy Management ERP System
+Deployed Organization: Kombolcha City Pharmacy (KCP)
+Main Branch: Kombolcha Main Branch (MAIN)
+Default Central Warehouse: Kombolcha Central Warehouse (CENTRAL-WH)
+Date of Deployment: October 2026
+
+--------------------------------------------------------------------------------
+TABLE OF CONTENTS
+--------------------------------------------------------------------------------
+1. Initial System Sign-in & Administrator Account
+2. Actor Setup Guide (Creating All Branch Staff Roles)
+3. Master Data Setup (Classifications, Units, Brands, Generics)
+4. Product Catalog Setup (Adding Pharmaceutical Items)
+5. Stock Initialization (Recording Opening Balances & Batches)
+6. Procurement Cycle (Suppliers -> Purchase Orders -> Goods Receipts)
+7. Clinical & Prescription Care (Patients -> Doctors -> Prescriptions -> Dispensing)
+8. Point of Sale (POS) Complete Selling Workflow & End-of-Day Register Closing
+9. Inventory Governance (Transfers, Physical Counts, Expiry, Quarantine, Recalls)
+10. Customer Returns & Replacements
+11. Finance & Accounts Receivable (Customer Credit & Payments)
+12. Management Approvals & Internal Audit Trail
+13. Executive Reports & Daily Analytics
+
+================================================================================
+1. INITIAL SYSTEM SIGN-IN & ADMINISTRATOR ACCOUNT
+================================================================================
+To access the system as the Root Administrator:
+  URL: http://localhost:5173/login
+  Email: semredemssie83@gmail.com
+  Password: Admin@12345
+  Role: SYSTEM_ADMINISTRATOR
+
+Upon login, verify your current organization banner in the header:
+  Organization: Kombolcha City Pharmacy
+  Branch: Kombolcha Main Branch
+
+As System Administrator, you have complete authority to manage users, roles, 
+master data, system configurations, and operational workflows.
+
+================================================================================
+2. ACTOR SETUP GUIDE (CREATING ALL BRANCH STAFF ROLES)
+================================================================================
+Every staff member must have their own user account. Operational staff must NOT 
+use the administrator account for routine tasks so that audit trails and 
+regulatory compliance remain clean and traceable.
+
+How to Create a Staff User:
+  1. Navigate to: Administration -> Users (URL: /administration/users)
+  2. Click the top-right button: "+ New User"
+  3. Fill in:
+     - Full Name (e.g., "Abebe Kebede")
+     - Email Address (e.g., "manager.kombolcha@pharmacy.local")
+     - Initial Password (at least 8 characters, e.g., "Staff@12345")
+     - Status: Active
+  4. Select Role (One or more of the 9 authorized roles below)
+  5. Select Branch Scope: "Kombolcha Main Branch" (Crucial so they only access this branch)
+  6. Click "Create User"
+
+The 9 Actor Roles & Their Operational Responsibilities:
+
+[ACTOR 1: BRANCH MANAGER]
+  Role Code: BRANCH_MANAGER
+  Permissions: Supervise daily pharmacy operations, review pending approvals,
+               authorize customer credit overrides, inspect stock variances,
+               view branch revenue and inventory BI dashboards.
+  Recommended Users: Head Pharmacist or Branch General Manager.
+
+[ACTOR 2: PHARMACIST]
+  Role Code: PHARMACIST
+  Permissions: Clinical governance, prescription verification, drug-drug 
+               interaction reviews, dispensing validation, and product 
+               catalog registration (adding new medicines).
+  Recommended Users: Licensed Pharmacist (RPh).
+
+[ACTOR 3: PHARMACY TECHNICIAN]
+  Role Code: PHARMACY_TECHNICIAN
+  Permissions: Register patients, record incoming doctor prescriptions, 
+               allocate batches from shelves, prepare labels, and support 
+               dispensing under the supervision of a licensed pharmacist.
+  Recommended Users: Pharmacy Technicians / Assistant Pharmacists.
+
+[ACTOR 4: SALES / CASHIER]
+  Role Code: CASHIER
+  Permissions: Access Point of Sale (POS), search medicines, process customer 
+               transactions (Cash, Debit Card, Chapa Mobile/QR), issue printed 
+               sales receipts, process returns, and perform end-of-day register closing.
+  Recommended Users: Front-counter Cashiers and Retail Sales Staff.
+
+[ACTOR 5: WAREHOUSE / STOREKEEPER]
+  Role Code: STOREKEEPER
+  Permissions: Receive supplier shipments (Goods Receipt), manage shelf storage 
+               locations, perform periodic stock counts, dispatch and receive 
+               stock transfers, manage batch expiry dates, and segregate damaged/quarantined items.
+  Recommended Users: Warehouse Manager / Stock Custodian.
+
+[ACTOR 6: PROCUREMENT OFFICER]
+  Role Code: PROCUREMENT_OFFICER
+  Permissions: Manage supplier contacts, draft and submit Purchase Orders (PO), 
+               track delivery dates, and handle supplier return requests.
+  Recommended Users: Purchasing Officer / Supply Chain Specialist.
+
+[ACTOR 7: FINANCE USER]
+  Role Code: FINANCE_USER
+  Permissions: Manage payments, accounts receivable (AR), customer credit accounts, 
+               reconcile daily payment logs, and export financial reports.
+  Recommended Users: Accountant / Finance Officer.
+
+[ACTOR 8: MANAGEMENT / REPORTING]
+  Role Code: MANAGEMENT_REPORTING
+  Permissions: View high-level executive dashboards, daily gross margins, 
+               expiry risk reports, top-selling medications, and audit metrics.
+  Recommended Users: Executive Director / External Auditor.
+
+[ACTOR 9: SYSTEM ADMINISTRATOR]
+  Role Code: SYSTEM_ADMINISTRATOR
+  Permissions: Complete access to user management, system permissions, 
+               security settings, and organization structure.
+  Default Account: semredemssie83@gmail.com
+
+================================================================================
+3. MASTER DATA SETUP (CLASSIFICATIONS, UNITS, BRANDS, GENERICS)
+================================================================================
+Before entering medicines, reference classifications should be reviewed under 
+the Master Data menu:
+
+1. Packaging & Dispensing Units (Master Data -> Units & Packaging):
+   - Pre-seeded units: Piece (PCS), Tablet (TAB), Capsule (CAP), Bottle (BTL),
+     Box (BOX), Strip (STP), Vial (VIAL), Ampoule (AMP), Tube (TUBE), Sachet (SACH).
+   - If selling boxes that contain strips, packaging unit conversions can be configured.
+
+2. Dosage Forms (Master Data -> Dosage Forms):
+   - Pre-seeded forms: Tablet, Capsule, Syrup, Suspension, Injection, Cream,
+     Ointment, Eye Drops, Inhaler.
+
+3. Administration Routes (Master Data -> Routes):
+   - Pre-seeded routes: Oral, Intravenous (IV), Subcutaneous (SC), Topical,
+     Inhalation, Ophthalmic.
+
+4. Categories & Therapeutics (Master Data -> Categories):
+   - Pre-seeded categories: Analgesics & Pain Relief, Antibiotics, Antihistamines,
+     Gastrointestinal, Cardiovascular, Diabetes, Respiratory, Dermatological, Vitamins.
+
+5. Brands & Generics (Master Data -> Brands / Master Data -> Generics):
+   - Add pharmaceutical brands (e.g., Cadila, Novartis, Julphar, Ethiopian Pharmaceuticals)
+   - Add generic names (e.g., Paracetamol, Amoxicillin, Metformin, Omeprazole).
+
+================================================================================
+4. PRODUCT CATALOG SETUP (ADDING PHARMACEUTICAL ITEMS)
+================================================================================
+Who can do this: Pharmacist (`PHARMACIST`), Branch Manager (`BRANCH_MANAGER`), Admin.
+
+Step-by-Step Instructions:
+  1. Navigate to: Master Data -> Products Catalog (URL: /master-data/products)
+  2. Click the blue "+ New product" button (top right).
+  3. Fill in the Product Card details:
+     - Product Name: e.g., "Amoxicillin 500mg Capsule"
+     - Product Code / SKU: e.g., "AMOX-500" (Unique identifier)
+     - Barcode: (Optional) Scan the product packaging barcode with your scanner.
+     - Brand: Select brand (or leave blank).
+     - Generic: Select generic formula (e.g., "Amoxicillin").
+     - Dosage Form: Select "Capsule".
+     - Route: Select "Oral".
+     - Category: Select "Antibiotics & Antimicrobials".
+     - Prescription Classification:
+         * "Prescription" (Requires doctor prescription verification)
+         * "OTC" (Over-the-counter, can be sold directly via POS)
+     - Controlled Classification:
+         * "None" (Standard medicine)
+         * "Controlled" (Narcotics / Psychotropics requiring special register)
+     - Antibiotic Classification:
+         * "Antibiotic" (Subject to antimicrobial resistance tracking)
+         * "None"
+     - Storage Requirement:
+         * "Normal" (Room temperature shelves: 15°C - 25°C)
+         * "Refrigerated" (Cold chain refrigerator: 2°C - 8°C)
+     - Minimum Stock Level: e.g., 50 (System triggers low-stock reorder alerts)
+     - Reorder Level: e.g., 100
+  4. Click "Create Product".
+
+================================================================================
+5. STOCK INITIALIZATION (RECORDING OPENING BALANCES & BATCHES)
+================================================================================
+When bringing existing physical inventory from shelves into the system:
+
+Who can do this: Storekeeper (`STOREKEEPER`), Branch Manager (`BRANCH_MANAGER`), Admin.
+
+Step-by-Step Instructions:
+  1. Navigate to: Inventory -> Stock Overview (URL: /inventory/stock)
+  2. Click the "+ Record Opening Balance" button (top right).
+  3. Fill in the Opening Balance dialog:
+     - Organization: "Kombolcha City Pharmacy"
+     - Branch: "Kombolcha Main Branch"
+     - Warehouse: "Kombolcha Central Warehouse"
+     - Storage Location: Select the target shelf (e.g., "Aisle 1 - Fast Moving OTC")
+     - Product: Select the registered product (e.g., "Amoxicillin 500mg Capsule")
+     - Packaging Unit: Select unit (e.g., "Capsule (CAP)" or "Bottle (BTL)")
+     - Batch / Lot #: Enter manufacturer lot number (e.g., "LOT-2026-A1")
+     - Expiry Date: Enter expiry date from packaging (e.g., "2027-12-31")
+     - Quantity: Enter physical count (e.g., 500)
+     - Reason / Notes: "Initial stock migration for Kombolcha City Pharmacy"
+  4. Click "Record Opening Balance".
+
+Important Batch Rules:
+  - Every batch number must have a single consistent expiry date.
+  - Stock recorded here immediately generates an immutable Stock Ledger Movement 
+    record (visible under Inventory -> Movement Ledger).
+  - The quantity is now immediately available for sale in the POS!
+
+================================================================================
+6. PROCUREMENT CYCLE (PURCHASING FROM SUPPLIERS)
+================================================================================
+To replenish medicines from pharmaceutical distributors or wholesalers:
+
+[STEP 1: Register Suppliers]
+  - Go to: Suppliers (URL: /partners/suppliers)
+  - Click "+ Add Supplier"
+  - Enter Supplier Name, Contact Person, Phone, Email, Payment Terms (e.g., Net 30).
+
+[STEP 2: Create Purchase Order (PO)]
+  - Actor: Procurement Officer
+  - Go to: Purchases -> Purchase Orders (URL: /procurement/purchase-orders)
+  - Click "+ New Purchase Order"
+  - Select Supplier, Target Warehouse (Kombolcha Central Warehouse), Expected Date.
+  - Add line items: Product, Quantity, Expected Unit Cost.
+  - Click "Submit for Approval".
+
+[STEP 3: Approve Purchase Order]
+  - Actor: Branch Manager
+  - Go to: Approvals -> Pending Requests (or directly on PO page).
+  - Review purchase totals and click "Approve".
+
+[STEP 4: Receive Goods (Physical Receiving)]
+  - Actor: Storekeeper
+  - Go to: Purchases -> Goods Receiving (URL: /procurement/goods-receipts)
+  - Click "+ Receive Goods against PO"
+  - Enter Supplier Delivery Note / Invoice Number.
+  - For each received product:
+      * Enter actual quantity received.
+      * Enter Batch / Lot number from boxes.
+      * Enter Expiry Date.
+      * Select target shelf location.
+  - Click "Confirm & Post Receipt".
+  - Result: Stock is automatically added to physical inventory and stock ledger.
+
+================================================================================
+7. CLINICAL & PRESCRIPTION CARE (DISPENSING CONTROLLED DRUGS)
+================================================================================
+For prescription-only and controlled medicines requiring medical governance:
+
+[STEP 1: Patient Registration]
+  - Actor: Pharmacy Technician or Pharmacist
+  - Go to: Clinical Care -> Patients Registry (URL: /clinical/patients)
+  - Register patient name, phone, age, gender, allergies, chronic conditions.
+
+[STEP 2: Prescriber / Doctor Registry]
+  - Go to: Clinical Care -> Prescribers / Doctors (URL: /clinical/prescribers)
+  - Register doctor name, medical license #, hospital/clinic affiliation, phone.
+
+[STEP 3: Record Prescription]
+  - Actor: Pharmacy Technician or Pharmacist
+  - Go to: Clinical Care -> Prescriptions (URL: /clinical/prescriptions)
+  - Select Patient, Prescribing Doctor, Prescription Date.
+  - Add prescribed medications, dosage (e.g., "1 tab BID for 5 days"), quantity.
+  - Click "Save Prescription".
+
+[STEP 4: Clinical Review & Verification]
+  - Actor: Licensed Pharmacist
+  - Review drug interactions, patient allergy flags, and dosage suitability.
+  - Click "Clinically Validate Prescription".
+
+[STEP 5: Dispensing Queue & Batch Allocation]
+  - Actor: Pharmacist / Pharmacy Technician
+  - Go to: Clinical Care -> Dispensing Queue (URL: /clinical/dispensings)
+  - Select the validated prescription.
+  - System applies FEFO (First Expiring, First Out) to allocate the nearest-expiry batch.
+  - Click "Dispense & Handover to Patient".
+  - The dispensing record is passed to POS for payment collection.
+
+================================================================================
+8. POINT OF SALE (POS) COMPLETE SELLING WORKFLOW
+================================================================================
+The primary front-desk retail counter interface for cashiers.
+
+[STEP 1: Start POS Shift / Register]
+  - Actor: Cashier (`CASHIER`)
+  - Go to: Sales & POS -> Point of Sale (POS) (URL: /pos)
+  - Verify your active branch: "Kombolcha Main Branch".
+
+[STEP 2: Searching & Adding Items to Cart]
+  - Method A (Barcode Scanner): Scan product barcode on packaging; item is 
+    instantly added to cart.
+  - Method B (Keyboard Search): Type medicine name or code in the search input 
+    (e.g., "Amoxicillin").
+  - The search shows:
+      * Real-time available shelf quantity
+      * Active batches and nearest expiration dates
+      * Unit selling price
+  - Click on the product to add it to the active cart.
+
+[STEP 3: Modifying Cart Items]
+  - Adjust quantity using the "+" and "-" buttons or enter number directly.
+  - Safety check: If entered quantity exceeds available batch stock, the system 
+    prevents over-selling.
+  - (Optional) Line Discount: If authorized, enter percentage discount on specific line.
+
+[STEP 4: Customer Assignment (Optional)]
+  - Default: "Walk-in Retail Customer" (Anonymous).
+  - Registered Customer: Click "Select Customer" to search by name/phone to link 
+    loyalty points or corporate credit.
+
+[STEP 5: Order Discount (Optional)]
+  - Cashier can apply allowable order discount (e.g., 5% or fixed amount).
+  - If discount exceeds cashier threshold (e.g. > 15%), an approval prompt is sent 
+    to the Branch Manager.
+
+[STEP 6: Collecting Payment]
+  - Click the blue "Proceed to Payment" button.
+  - Select Payment Method:
+
+    * OPTION A: CASH
+      - Enter Cash Tendered amount (e.g., customer gives 500 ETB for 380 ETB sale).
+      - System automatically calculates and displays exact Change Due: 120 ETB.
+
+    * OPTION B: CARD / BANK TRANSFER
+      - Customer pays via POS terminal or Telebirr/CBE bank transfer.
+      - Enter transaction reference code.
+
+    * OPTION C: CHAPA PAYMENT GATEWAY (Mobile Money / QR / Card)
+      - Select "Chapa".
+      - Enter customer mobile number or email.
+      - Click "Initiate Chapa Payment".
+      - Customer scans QR code or pays via payment prompt.
+      - Upon confirmation, status updates automatically to "Paid".
+
+    * OPTION D: CREDIT SALE (Hospital / Corporate Accounts)
+      - Available only for pre-approved customers with available credit limit.
+
+[STEP 7: Complete Sale & Print Receipt]
+  - Click "Complete Sale".
+  - System automatically:
+      1. Deducts sold units from inventory batches in real time (FEFO).
+      2. Appends an immutable credit entry to the Stock Movement Ledger.
+      3. Generates an official Sales Receipt with Invoice Number, date, cashier 
+         name, VAT breakdown, and payment method.
+  - Click "Print Receipt" (standard 80mm thermal receipt or A4 invoice).
+  - Click "New Sale" to clear cart for the next customer.
+
+[STEP 8: Daily Register Closing (Z-Report)]
+  - At the end of each shift/day:
+  - On the POS top bar, click "Register Closing Summary".
+  - View the summary:
+      * Total Sales Count
+      * Total Cash Collected
+      * Total Card / Digital / Chapa Collected
+      * Total Discounts Given
+  - Cashier enters physical cash counted in cash drawer.
+  - Any cash variance (overage/shortage) is calculated.
+  - Click "Close Register & Print Z-Report".
+
+================================================================================
+9. INVENTORY GOVERNANCE (COUNTS, TRANSFERS, EXPIRY, QUARANTINE)
+================================================================================
+To maintain zero discrepancies and comply with pharmaceutical regulatory audits:
+
+1. Stock Transfers (Inventory -> Stock Transfers):
+   - Move medicines between shelves or between branches.
+   - Storekeeper creates transfer -> Dispatches -> Receiving branch accepts & confirms.
+
+2. Periodic Physical Stock Audits (Inventory -> Counts & Audits):
+   - Initiate Cycle Count (blind count or sheet count).
+   - Staff count shelf items and input numbers.
+   - System highlights variances (e.g., system says 100, physical count is 98).
+   - Variance is submitted to Branch Manager for approval and inventory ledger adjustment.
+
+3. Expiry Date Management (Inventory -> Expiry Management):
+   - Categorizes stock into: Expired, Expiring in < 30 days, < 60 days, < 90 days.
+   - Allows storekeeper to apply promotional discounts or mark for supplier return.
+
+4. Quarantine & Product Recalls (Inventory -> Quarantine Holds / Recalls):
+   - If a batch has damaged packaging, suspected counterfeiting, or a manufacturer recall:
+   - Select batch and click "Place on Quarantine Hold".
+   - Quarantined items are immediately locked and CANNOT be sold in POS.
+   - Quarantined stock can only be released after quality inspection or destroyed with disposal certificate.
+
+================================================================================
+10. CUSTOMER RETURNS & REFUNDS
+================================================================================
+When a customer returns an unopened medicine with a receipt:
+  1. Navigate to: Sales & POS -> Customer Returns (URL: /returns/customer)
+  2. Click "+ New Customer Return"
+  3. Enter Receipt / Sale Number (e.g., "INV-2026-0001")
+  4. Select item being returned and quantity.
+  5. Select Condition:
+     - "Resellable" (Returns item directly back to available inventory)
+     - "Damaged / Expired" (Routes item to quarantine)
+  6. Select Refund Method: Cash refund or Store Credit.
+  7. Confirm return; stock ledger and cashier register update automatically.
+
+================================================================================
+11. FINANCE & ACCOUNTS RECEIVABLE (CUSTOMER CREDIT & PAYMENTS)
+================================================================================
+For managing institutional clients (clinics, companies, health insurance):
+  1. Go to: Partners -> Customers -> Select customer -> Set "Credit Limit" (e.g., 50,000 ETB).
+  2. In POS, customer can buy on credit up to approved limit.
+  3. Under Accounting -> Accounts Receivable (URL: /finance/receivables):
+     - View outstanding balances, invoices due, and aging reports (30/60/90 days).
+  4. Under Accounting -> Payments (URL: /finance/payments):
+     - Record payments when the client pays via check or bank transfer.
+     - Allocate payment to specific invoices.
+
+================================================================================
+12. MANAGEMENT APPROVALS & INTERNAL AUDIT TRAIL
+================================================================================
+All sensitive actions require two-person verification (Four-Eyes Principle):
+  - Go to: Approvals (URL: /approvals)
+  - Branch Manager can approve or reject:
+      * High-value purchase orders
+      * Special POS discounts (> limit)
+      * Credit limit extensions
+      * Stock write-offs and inventory variance adjustments
+      * Quarantine disposals
+
+Full System Auditability:
+  - Every action (logins, sales, inventory deductions, status changes) is logged 
+    permanently with timestamp, IP address, user ID, and before/after values.
+  - Visible under Administration -> Audit Logs.
+
+================================================================================
+13. EXECUTIVE REPORTS & DAILY ANALYTICS
+================================================================================
+Under Reports & BI (URL: /reports):
+  1. Daily Sales Summary: Total revenue, average basket size, sales by payment type.
+  2. Fast-Moving vs Slow-Moving Medications: Helps procurement optimize capital.
+  3. Gross Profit Margin Analysis: Revenue minus Cost of Goods Sold (COGS).
+  4. Expiry Risk Report: Financial value of stock at risk of expiring soon.
+  5. Stock Valuation Report: Total monetary value of current warehouse inventory.
+  6. Export Options: All reports can be exported to Excel / CSV for accounting submission.
+
+================================================================================
+QUICK REFERENCE CHEATSHEET
+================================================================================
+* Web Application: http://localhost:5173
+* API Server: http://localhost:5000
+* System Admin: semredemssie83@gmail.com
+* Add New Product: Master Data -> Products Catalog -> "+ New product"
+* Add Initial Stock: Inventory -> Stock Overview -> "+ Record Opening Balance"
+* Sell in POS: Sales & POS -> Point of Sale (POS)
+* Close Register: POS top bar -> "Register Closing Summary" -> "Close Register"
+* Create New Staff: Administration -> Users -> "+ New User"
+================================================================================
+                    END OF KOMBOLCHA CITY PHARMACY GUIDE
+================================================================================

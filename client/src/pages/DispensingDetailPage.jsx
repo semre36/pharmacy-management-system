@@ -6,6 +6,7 @@ import { paymentsApi, receivablesApi } from '../features/finance/api.js';
 import { Can } from '../features/auth/Can.jsx';
 import PageHeader from '../components/common/PageHeader.jsx';
 import StatusBadge from '../components/common/StatusBadge.jsx';
+import { SkeletonPage } from '../components/common/Skeleton.jsx';
 
 /**
  * DispensingDetailPage: Comprehensive view of a dispensing transaction,
@@ -202,9 +203,8 @@ export default function DispensingDetailPage() {
 
   if (loading) {
     return (
-      <div className="p-16 text-center text-slate-500">
-        <div className="inline-block h-8 w-8 animate-spin rounded-full border-4 border-emerald-600 border-t-transparent" />
-        <p className="mt-3 text-sm font-medium">Loading dispensing transaction...</p>
+      <div className="p-6">
+        <SkeletonPage cards={3} tableRows={5} tableCols={4} />
       </div>
     );
   }
@@ -849,8 +849,9 @@ export default function DispensingDetailPage() {
                   <option value="cash">Cash</option>
                   <option value="card">Debit / Credit Card</option>
                   <option value="bank_transfer">Bank Transfer (Manual)</option>
-                  <option value="mobile_money">Mobile Money (Telebirr / CBEBirr)</option>
+                  <option value="mobile_money">Mobile Money (CBEBirr / Other)</option>
                   <option value="chapa">Chapa Gateway (Online / Telebirr / Cards)</option>
+                  <option value="telebirr">Telebirr Gateway (Direct Ethio Telecom)</option>
                 </select>
               </div>
 

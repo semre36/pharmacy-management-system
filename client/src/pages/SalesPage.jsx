@@ -7,6 +7,7 @@ import PageHeader from '../components/common/PageHeader.jsx';
 import StatusBadge from '../components/common/StatusBadge.jsx';
 import ConfirmationDialog from '../components/common/ConfirmationDialog.jsx';
 import EmptyState from '../components/common/EmptyState.jsx';
+import { SkeletonTable } from '../components/common/Skeleton.jsx';
 
 export default function SalesPage() {
   const can = useCan();
@@ -271,7 +272,7 @@ export default function SalesPage() {
       {/* Sales Table */}
       <div className="bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden">
         {isLoading && sales.length === 0 ? (
-          <div className="p-8 text-center text-slate-500 text-sm">Loading sales data...</div>
+          <SkeletonTable rows={6} cols={7} />
         ) : sales.length === 0 ? (
           <div className="p-8">
             <EmptyState
@@ -633,7 +634,8 @@ export default function SalesPage() {
                   <option value="cash">Cash Payment</option>
                   <option value="card">Card / POS Terminal</option>
                   <option value="bank_transfer">Direct Bank Transfer</option>
-                  <option value="mobile_money">Mobile Money (Telebirr/CBE)</option>
+                  <option value="mobile_money">Mobile Money (CBE / Other)</option>
+                  <option value="telebirr">Telebirr (Ethio Telecom)</option>
                 </select>
                 <button
                   type="button"

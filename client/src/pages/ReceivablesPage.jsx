@@ -403,6 +403,7 @@ export default function ReceivablesPage() {
                   <option value="bank_transfer">Bank Transfer</option>
                   <option value="mobile_money">Mobile Money</option>
                   <option value="chapa">Chapa Gateway (Online / Telebirr)</option>
+                  <option value="telebirr">Telebirr Gateway (Ethio Telecom)</option>
                 </select>
               </div>
 

@@ -35,6 +35,7 @@ function toSafeUser(user) {
   return {
     id: user.id,
     name: user.name,
+    profile_photo_url: user.profile_photo_url || null,
     email: user.email,
     status: user.status,
   };
@@ -326,6 +327,13 @@ async function updateProfile(userId, { name }) {
   return toSafeUserWithAuthorization(user);
 }
 
+async function updateProfilePhoto(userId, photoUrl) {
+  const pool = getPool();
+  await pool.query('UPDATE users SET profile_photo_url = ? WHERE id = ?', [photoUrl, userId]);
+  const user = await authRepository.findById(userId);
+  return toSafeUserWithAuthorization(user);
+}
+
 async function changePassword(userId, { currentPassword, newPassword }) {
   if (!currentPassword) {
     throw new AppError('Current password is required', { statusCode: 400, code: 'VALIDATION_FAILED' });
@@ -354,5 +362,6 @@ export default {
   toSafeUserWithAuthorization,
   setActiveContext,
   updateProfile,
+  updateProfilePhoto,
   changePassword,
 };

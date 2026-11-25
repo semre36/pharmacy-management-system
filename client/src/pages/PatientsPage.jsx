@@ -8,6 +8,7 @@ import StatusBadge from '../components/common/StatusBadge.jsx';
 import SummaryCard from '../components/common/SummaryCard.jsx';
 import EmptyState from '../components/common/EmptyState.jsx';
 import ConfirmationDialog from '../components/common/ConfirmationDialog.jsx';
+import { SkeletonTable } from '../components/common/Skeleton.jsx';
 
 /**
  * PatientsPage: Clinical directory of patients with search, filtering,
@@ -237,7 +238,7 @@ function PatientsPage() {
       {/* Patients Table */}
       <div className="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
         {loading ? (
-          <div className="p-12 text-center text-slate-500 text-sm">Loading patient records...</div>
+          <SkeletonTable rows={7} cols={6} />
         ) : patients.length === 0 ? (
           <EmptyState
             title="No Patients Found"

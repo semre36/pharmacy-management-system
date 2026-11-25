@@ -44,8 +44,8 @@ function roundTo2(num) {
   return Math.round((Number(num) + Number.EPSILON) * 100) / 100;
 }
 
-const PAYMENT_METHODS = ['cash', 'card', 'bank_transfer', 'mobile_money', 'chapa'];
-const REFUND_METHODS = ['cash', 'card', 'bank_transfer', 'mobile_money', 'credit_adjustment', 'chapa'];
+const PAYMENT_METHODS = ['cash', 'card', 'bank_transfer', 'mobile_money', 'chapa', 'telebirr'];
+const REFUND_METHODS = ['cash', 'card', 'bank_transfer', 'mobile_money', 'credit_adjustment', 'chapa', 'telebirr'];
 
 async function generatePaymentNumber(organizationId, connection) {
   const runner = connection || getPool();

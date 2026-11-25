@@ -78,7 +78,7 @@ export async function seedFullDemo() {
   const actors = [
     {
       name: 'Dr. Dawit Haile',
-      email: 'admin@pharmacy.local',
+      email: 'semredemssie83@gmail.com',
       roleCode: 'SYSTEM_ADMINISTRATOR',
       scopeType: 'organization',
       scopeId: orgId,

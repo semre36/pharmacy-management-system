@@ -37,10 +37,18 @@ import importShipmentRoutes from './importShipmentRoutes.js';
 import partnerRoutes from '../partners/partnerRouter.js';
 import masterDataRouter from '../masterData/masterDataRouter.js';
 
+import chapaController from '../controllers/chapaController.js';
+import telebirrController from '../controllers/telebirrController.js';
+
 const router = Router();
 
 router.use(healthRoutes);
 router.use(authRoutes);
+
+// Public Payment Webhooks (called by payment networks without session cookies)
+router.post('/payments/chapa/webhook', chapaController.webhook);
+router.post('/payments/telebirr/webhook', telebirrController.webhook);
+
 router.use(organizationRoutes);
 router.use(branchRoutes);
 router.use(warehouseRoutes);

@@ -245,6 +245,7 @@ export default function PaymentsPage() {
             <option value="bank_transfer">Bank Transfer</option>
             <option value="mobile_money">Mobile Money</option>
             <option value="chapa">Chapa Gateway</option>
+            <option value="telebirr">Telebirr Gateway</option>
           </select>
 
           {branches.length > 0 && (
@@ -463,6 +464,7 @@ export default function PaymentsPage() {
                   <option value="mobile_money">Mobile Money</option>
                   <option value="credit_adjustment">Credit Ledger Adjustment</option>
                   <option value="chapa">Chapa Gateway</option>
+                  <option value="telebirr">Telebirr Gateway</option>
                 </select>
               </div>
 

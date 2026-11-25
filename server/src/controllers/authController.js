@@ -1,6 +1,36 @@
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import fs from 'node:fs/promises';
+import multer from 'multer';
 import env from '../config/env.js';
 import authService, { resolveUserOrgId } from '../services/authService.js';
 import auditService from '../services/auditService.js';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const AVATARS_DIR = path.resolve(__dirname, '../../uploads/avatars');
+
+// Multer storage — save as <userId>.<ext>, replace on re-upload
+const avatarStorage = multer.diskStorage({
+  destination: (_req, _file, cb) => cb(null, AVATARS_DIR),
+  filename: (req, file, cb) => {
+    const ext = path.extname(file.originalname).toLowerCase() || '.jpg';
+    cb(null, `${req.user.id}${ext}`);
+  },
+});
+
+const avatarUpload = multer({
+  storage: avatarStorage,
+  limits: { fileSize: 2 * 1024 * 1024 }, // 2 MB max
+  fileFilter: (_req, file, cb) => {
+    const allowed = /^image\/(jpeg|png|webp|gif)$/;
+    if (!allowed.test(file.mimetype)) {
+      return cb(new Error('Only JPEG, PNG, WebP, or GIF images are allowed'));
+    }
+    cb(null, true);
+  },
+}).single('photo');
+
+export const uploadAvatar = avatarUpload;
 
 function cookieOptions() {
   return {
@@ -90,4 +120,43 @@ async function switchContext(req, res, next) {
   }
 }
 
-export default { login, logout, me, updateProfile, changePassword, switchContext };
+async function uploadPhoto(req, res, next) {
+  // multer has already saved the file; req.file is populated
+  try {
+    if (!req.file) {
+      return next(new (await import('../errors/AppError.js')).default('No file uploaded', { statusCode: 400, code: 'VALIDATION_FAILED' }));
+    }
+    // Build the public URL path the frontend can use: /uploads/avatars/<filename>
+    const photoUrl = `/uploads/avatars/${req.file.filename}`;
+    const user = await authService.updateProfilePhoto(req.user.id, photoUrl);
+
+    // Delete any old photo file that had a different extension
+    const extensions = ['.jpg', '.jpeg', '.png', '.webp', '.gif'];
+    for (const ext of extensions) {
+      const candidate = path.join(AVATARS_DIR, `${req.user.id}${ext}`);
+      if (candidate !== req.file.path) {
+        await fs.unlink(candidate).catch(() => {});
+      }
+    }
+
+    res.status(200).json({ success: true, data: { user } });
+  } catch (err) {
+    next(err);
+  }
+}
+
+async function removePhoto(req, res, next) {
+  try {
+    // Delete every avatar file for this user
+    const extensions = ['.jpg', '.jpeg', '.png', '.webp', '.gif'];
+    for (const ext of extensions) {
+      await fs.unlink(path.join(AVATARS_DIR, `${req.user.id}${ext}`)).catch(() => {});
+    }
+    const user = await authService.updateProfilePhoto(req.user.id, null);
+    res.status(200).json({ success: true, data: { user } });
+  } catch (err) {
+    next(err);
+  }
+}
+
+export default { login, logout, me, updateProfile, changePassword, switchContext, uploadPhoto, removePhoto };

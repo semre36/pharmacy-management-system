@@ -38,3 +38,12 @@ export const chapaApi = {
     apiClient.get(`/payments/chapa/transactions?referenceType=${referenceType}&referenceId=${referenceId}`),
 };
 
+export const telebirrApi = {
+  getConfig: () => apiClient.get('/payments/telebirr/config'),
+  initialize: (data) => apiClient.post('/payments/telebirr/initialize', data),
+  verify: (merchOrderId) => apiClient.post(`/payments/telebirr/verify/${merchOrderId}`),
+  getTransactions: (referenceType, referenceId) =>
+    apiClient.get(`/payments/telebirr/transactions?referenceType=${referenceType}&referenceId=${referenceId}`),
+};
+
+

@@ -1,6 +1,7 @@
 /**
  * Task 21 — Comprehensive Reports & Analytics Page
  * Supports Sales, Inventory, Finance, Procurement, Dispensing, and Expiry/Exceptions reports.
+ * Charts powered by Recharts v3.
  */
 import { useState, useEffect, useCallback } from 'react';
 import { useSearchParams } from 'react-router-dom';
@@ -11,6 +12,17 @@ import PageHeader from '../components/common/PageHeader.jsx';
 import SummaryCard from '../components/common/SummaryCard.jsx';
 import StatusBadge from '../components/common/StatusBadge.jsx';
 import EmptyState from '../components/common/EmptyState.jsx';
+import {
+  ChartCard,
+  SalesBarChart,
+  RevenueTrendChart,
+  TopProductsChart,
+  PaymentMethodPieChart,
+  InventoryStatusDonut,
+  SupplierSpendChart,
+  DispensingStatusChart,
+  ExpiryTimelineChart,
+} from '../components/common/ReportCharts.jsx';
 import {
   SalesIcon,
   InventoryIcon,
@@ -415,6 +427,40 @@ export default function ReportsPage() {
             />
           </div>
 
+          {/* ── Charts row ── */}
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+            <ChartCard
+              title="Revenue vs Discounts by Period"
+              subtitle="Completed sales — bar chart"
+            >
+              <SalesBarChart
+                data={
+                  reportData?.monthlySales?.map((m) => ({
+                    month: m.month || m.label,
+                    revenue: Number(m.total || m.revenue || 0),
+                    discount: Number(m.discount || 0),
+                  })) || []
+                }
+                formatCurrency={formatCurrency}
+              />
+            </ChartCard>
+
+            <ChartCard
+              title="Top Products by Revenue"
+              subtitle="Highest-earning medicines in period"
+            >
+              <TopProductsChart
+                data={
+                  reportData?.topProducts?.map((p) => ({
+                    name: p.product_name,
+                    revenue: Number(p.total_revenue || 0),
+                  })) || []
+                }
+                formatCurrency={formatCurrency}
+              />
+            </ChartCard>
+          </div>
+
           {/* Top Products Breakdown */}
           {reportData?.topProducts?.length > 0 && (
             <div className="bg-white rounded-xl border border-slate-200/80 p-5 shadow-sm space-y-3">
@@ -560,6 +606,34 @@ export default function ReportsPage() {
             />
           </div>
 
+          {/* ── Inventory Charts row ── */}
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+            <ChartCard
+              title="Stock Position Breakdown"
+              subtitle="Units by inventory status"
+            >
+              <InventoryStatusDonut
+                summary={reportData?.summary || {}}
+                formatNumber={formatNumber}
+              />
+            </ChartCard>
+
+            <ChartCard
+              title="Stock Levels by Category"
+              subtitle="Available units per product category"
+            >
+              <TopProductsChart
+                data={
+                  (reportData?.byCategory || []).map((c) => ({
+                    name: c.category_name || c.name,
+                    revenue: Number(c.available_quantity || c.quantity || 0),
+                  }))
+                }
+                formatCurrency={(v) => `${formatNumber(v)} units`}
+              />
+            </ChartCard>
+          </div>
+
           {/* Inventory Positions Table */}
           <div className="bg-white rounded-xl border border-slate-200/80 shadow-sm overflow-hidden">
             <div className="p-4 border-b border-slate-200 flex items-center justify-between">
@@ -690,6 +764,32 @@ export default function ReportsPage() {
             />
           </div>
 
+          {/* ── Finance Charts row ── */}
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+            <ChartCard
+              title="Collections by Payment Method"
+              subtitle="Breakdown of settled payments"
+            >
+              <PaymentMethodPieChart
+                data={reportData?.byMethod || []}
+                formatCurrency={formatCurrency}
+              />
+            </ChartCard>
+
+            <ChartCard
+              title="Collections vs Refunds Trend"
+              subtitle="Net cash realization over time"
+            >
+              <RevenueTrendChart
+                data={(reportData?.collectionsTrend || []).map((d) => ({
+                  label: d.label || d.period,
+                  value: Number(d.collected || d.value || 0),
+                }))}
+                formatCurrency={formatCurrency}
+              />
+            </ChartCard>
+          </div>
+
           {/* Collections by Payment Method */}
           {reportData?.byMethod?.length > 0 && (
             <div className="bg-white rounded-xl border border-slate-200/80 p-5 shadow-sm space-y-3">
@@ -798,6 +898,17 @@ export default function ReportsPage() {
             />
           </div>
 
+          {/* ── Procurement Chart ── */}
+          <ChartCard
+            title="Top Supplier Spend"
+            subtitle="Committed procurement value by vendor"
+          >
+            <SupplierSpendChart
+              data={reportData?.bySupplier || []}
+              formatCurrency={formatCurrency}
+            />
+          </ChartCard>
+
           {/* Spend by Supplier */}
           {reportData?.bySupplier?.length > 0 && (
             <div className="bg-white rounded-xl border border-slate-200/80 p-5 shadow-sm space-y-3">
@@ -887,6 +998,17 @@ export default function ReportsPage() {
       {/* ============================================================== */}
       {activeTab === 'dispensing' && (
         <div className="space-y-6">
+          {/* ── Dispensing Chart ── */}
+          <ChartCard
+            title="Dispensing Throughput by Status"
+            subtitle="Order count and total value per dispensing stage"
+          >
+            <DispensingStatusChart
+              data={reportData?.dispensingsByStatus || []}
+              formatCurrency={formatCurrency}
+            />
+          </ChartCard>
+
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
             {/* Prescriptions by Status */}
             <div className="bg-white rounded-xl border border-slate-200/80 p-5 shadow-sm space-y-3">
@@ -981,6 +1103,30 @@ export default function ReportsPage() {
       {/* ============================================================== */}
       {activeTab === 'expiry' && (
         <div className="space-y-6">
+          {/* ── Expiry Timeline Chart ── */}
+          <ChartCard
+            title="Expiry Horizon Distribution"
+            subtitle="Batches grouped by days remaining to expiry"
+          >
+            <ExpiryTimelineChart
+              data={(() => {
+                const batches = reportData?.expiryBatches || [];
+                const expired  = batches.filter((b) => b.days_remaining < 0).length;
+                const d0_30   = batches.filter((b) => b.days_remaining >= 0  && b.days_remaining <= 30).length;
+                const d31_60  = batches.filter((b) => b.days_remaining > 30  && b.days_remaining <= 60).length;
+                const d61_90  = batches.filter((b) => b.days_remaining > 60  && b.days_remaining <= 90).length;
+                const d91plus = batches.filter((b) => b.days_remaining > 90).length;
+                const result = [];
+                if (expired)  result.push({ label: 'Expired',   count: expired });
+                if (d0_30)    result.push({ label: '0-30 days', count: d0_30 });
+                if (d31_60)   result.push({ label: '31-60 days', count: d31_60 });
+                if (d61_90)   result.push({ label: '61-90 days', count: d61_90 });
+                if (d91plus)  result.push({ label: '91+ days',  count: d91plus });
+                return result;
+              })()}
+            />
+          </ChartCard>
+
           {/* Batches Near Expiry Table */}
           <div className="bg-white rounded-xl border border-slate-200/80 shadow-sm overflow-hidden">
             <div className="p-4 border-b border-slate-200 flex items-center justify-between">

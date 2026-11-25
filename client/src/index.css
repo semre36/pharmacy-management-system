@@ -45,3 +45,79 @@ img {
 ::-webkit-scrollbar-thumb:hover {
   background: #94a3b8;
 }
+
+/* Toast slide-in animation */
+@keyframes slideInRight {
+  from {
+    opacity: 0;
+    transform: translateX(100%) scale(0.95);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0) scale(1);
+  }
+}
+
+.animate-slideInRight {
+  animation: slideInRight 0.22s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+/* ═══════════════════════════════════════════════════════════
+   RECEIPT PRINT STYLES — 80mm thermal receipt format
+   Only the .receipt-printable container is shown when printing.
+═══════════════════════════════════════════════════════════ */
+@media print {
+  /* Hide everything on the page */
+  body > * { display: none !important; }
+
+  /* Show only the receipt */
+  .receipt-printable,
+  .receipt-printable * { display: block !important; }
+
+  .receipt-printable {
+    position: fixed !important;
+    inset: 0 !important;
+    width: 80mm !important;
+    max-width: 80mm !important;
+    margin: 0 auto !important;
+    padding: 8px 10px !important;
+    font-family: 'Courier New', Courier, monospace !important;
+    font-size: 11px !important;
+    line-height: 1.5 !important;
+    color: #000 !important;
+    background: #fff !important;
+    box-shadow: none !important;
+    border-radius: 0 !important;
+    overflow: visible !important;
+    max-height: none !important;
+  }
+
+  /* Make flex rows work in print */
+  .receipt-printable .flex { display: flex !important; }
+  .receipt-printable .justify-between { justify-content: space-between !important; }
+
+  /* Hide the Print/Done buttons */
+  .receipt-printable .print\:hidden { display: none !important; }
+
+  /* Dashed separators */
+  .receipt-printable .border-dashed {
+    border-style: dashed !important;
+    border-color: #aaa !important;
+  }
+
+  /* Page margins */
+  @page {
+    size: 80mm auto;
+    margin: 4mm 0;
+  }
+}
+
+/* Skeleton shimmer animation */
+@keyframes shimmer {
+  0%   { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+
+.animate-shimmer {
+  animation: shimmer 1.6s ease-in-out infinite;
+}

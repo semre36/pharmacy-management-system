@@ -7,7 +7,7 @@ import { getPool } from '../database/pool.js';
 async function findByEmail(email) {
   const pool = getPool();
   const [rows] = await pool.query(
-    'SELECT id, name, email, password_hash, status, created_at, updated_at FROM users WHERE email = ? LIMIT 1',
+    'SELECT id, name, profile_photo_url, email, password_hash, status, created_at, updated_at FROM users WHERE email = ? LIMIT 1',
     [email],
   );
   return rows[0] || null;
@@ -16,7 +16,7 @@ async function findByEmail(email) {
 async function findById(id) {
   const pool = getPool();
   const [rows] = await pool.query(
-    'SELECT id, name, email, password_hash, status, created_at, updated_at FROM users WHERE id = ? LIMIT 1',
+    'SELECT id, name, profile_photo_url, email, password_hash, status, created_at, updated_at FROM users WHERE id = ? LIMIT 1',
     [id],
   );
   return rows[0] || null;

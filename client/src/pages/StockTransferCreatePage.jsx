@@ -6,6 +6,7 @@ import { organizationsApi, branchesApi, warehousesApi } from '../features/organi
 import { productsApi } from '../features/products/api.js';
 import { unitsApi } from './productMasterApis.js';
 import PageHeader from '../components/common/PageHeader.jsx';
+import { SkeletonPage } from '../components/common/Skeleton.jsx';
 
 export default function StockTransferCreatePage() {
   const navigate = useNavigate();
@@ -246,9 +247,8 @@ export default function StockTransferCreatePage() {
 
   if (loadingInitial) {
     return (
-      <div className="p-12 text-center text-slate-400">
-        <div className="inline-block animate-spin rounded-full h-8 w-8 border-b-2 border-emerald-600 mb-3" />
-        <p className="text-sm font-medium">Loading form options...</p>
+      <div className="p-6">
+        <SkeletonPage cards={2} tableRows={4} tableCols={4} />
       </div>
     );
   }

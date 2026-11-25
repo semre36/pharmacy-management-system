@@ -6,6 +6,7 @@ import PageHeader from '../components/common/PageHeader.jsx';
 import StatusBadge from '../components/common/StatusBadge.jsx';
 import SummaryCard from '../components/common/SummaryCard.jsx';
 import EmptyState from '../components/common/EmptyState.jsx';
+import { SkeletonTable } from '../components/common/Skeleton.jsx';
 
 export default function StockTransfersPage() {
   const [transfers, setTransfers] = useState([]);
@@ -238,10 +239,7 @@ export default function StockTransfersPage() {
       {/* Table Content */}
       <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
         {loading ? (
-          <div className="p-12 text-center text-slate-400">
-            <div className="inline-block animate-spin rounded-full h-8 w-8 border-b-2 border-emerald-600 mb-3" />
-            <p className="text-sm font-medium">Loading stock transfers...</p>
-          </div>
+          <SkeletonTable rows={6} cols={6} />
         ) : transfers.length === 0 ? (
           <div className="p-12">
             <EmptyState

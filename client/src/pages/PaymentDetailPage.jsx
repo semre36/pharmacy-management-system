@@ -422,6 +422,7 @@ export default function PaymentDetailPage() {
                   <option value="mobile_money">Mobile Money</option>
                   <option value="credit_adjustment">Credit Ledger Adjustment</option>
                   <option value="chapa">Chapa Gateway</option>
+                  <option value="telebirr">Telebirr Gateway</option>
                 </select>
               </div>
 

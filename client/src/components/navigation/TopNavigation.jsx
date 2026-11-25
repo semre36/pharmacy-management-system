@@ -5,6 +5,34 @@ import GlobalSearchBar from '../GlobalSearchBar.jsx';
 import NotificationBell from '../NotificationBell.jsx';
 import { MenuIcon, ChevronDownIcon } from '../common/Icons.jsx';
 
+/** Resolve the full URL for a server avatar path like /uploads/avatars/42.jpg */
+function avatarUrl(path) {
+  if (!path) return null;
+  if (path.startsWith('http')) return path;
+  const base = (import.meta?.env?.VITE_API_BASE_URL || 'http://localhost:5000/api/v1')
+    .replace('/api/v1', '');
+  return `${base}${path}`;
+}
+
+/** Shows a photo if available, otherwise initials in a coloured circle */
+function Avatar({ user, initials, className = 'w-9 h-9', textClass = 'text-xs' }) {
+  const src = avatarUrl(user?.profile_photo_url);
+  if (src) {
+    return (
+      <img
+        src={src}
+        alt="Profile"
+        className={`${className} rounded-full object-cover ring-1 ring-blue-200 shadow-xs pointer-events-none select-none`}
+      />
+    );
+  }
+  return (
+    <div className={`${className} rounded-full bg-blue-600 text-white font-bold ${textClass} flex items-center justify-center shadow-xs pointer-events-none select-none`}>
+      {initials}
+    </div>
+  );
+}
+
 export default function TopNavigation({ onToggleSidebar }) {
   const { user, logout, switchBranchContext } = useAuth();
   const navigate = useNavigate();
@@ -84,7 +112,7 @@ export default function TopNavigation({ onToggleSidebar }) {
           </div>
         ) : (
           <div className="hidden md:flex items-center gap-2 px-3 py-1.5 bg-slate-100/90 border border-slate-200 rounded-full text-xs text-slate-700">
-            <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse pointer-events-none"></span>
+            <span className="w-4 h-4 rounded-full bg-emerald-500 animate-pulse pointer-events-none"></span>
             <span className="font-semibold text-slate-800">
               {user?.branch_name || (user?.branch_id ? `Branch #${user.branch_id}` : 'Organization Scope')}
             </span>
@@ -105,9 +133,7 @@ export default function TopNavigation({ onToggleSidebar }) {
             className="flex items-center gap-2.5 p-1.5 rounded-xl hover:bg-slate-100/80 transition-colors focus:outline-none"
             title="User Profile & Settings"
           >
-            <div className="w-9 h-9 rounded-full bg-blue-600 text-white font-bold text-xs flex items-center justify-center shadow-xs pointer-events-none select-none">
-              {initials}
-            </div>
+            <Avatar user={user} initials={initials} className="w-9 h-9" textClass="text-xs" />
             <div className="hidden xl:flex flex-col text-left">
               <span className="text-xs font-semibold text-slate-900 leading-tight">
                 {user?.name || user?.email || 'User'}
@@ -125,9 +151,7 @@ export default function TopNavigation({ onToggleSidebar }) {
               {/* Current user header */}
               <div className="p-4 bg-slate-50/90 border-b border-slate-200/80">
                 <div className="flex items-center gap-3">
-                  <div className="w-11 h-11 rounded-full bg-blue-600 text-white font-bold text-sm flex items-center justify-center shadow-xs pointer-events-none shrink-0">
-                    {initials}
-                  </div>
+                  <Avatar user={user} initials={initials} className="w-11 h-11" textClass="text-sm" />
                   <div className="overflow-hidden">
                     <p className="text-sm font-bold text-slate-900 truncate">
                       {user?.name || 'Authorized User'}

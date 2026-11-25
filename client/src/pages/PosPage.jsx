@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { salesApi } from '../features/sales/api.js';
-import { paymentsApi, receivablesApi, chapaApi } from '../features/finance/api.js';
+import { paymentsApi, receivablesApi, chapaApi, telebirrApi } from '../features/finance/api.js';
 import { branchesApi } from '../features/organizations/api.js';
 import { customersApi } from '../features/partners/api.js';
 import { useAuth } from '../features/auth/AuthContext.jsx';
@@ -64,6 +64,12 @@ export default function PosPage() {
   const [chapaEmail, setChapaEmail] = useState('');
   const [chapaPhone, setChapaPhone] = useState('');
   const [chapaVerifying, setChapaVerifying] = useState(false);
+
+  // Telebirr Payment Gateway State
+  const [telebirrLoading, setTelebirrLoading] = useState(false);
+  const [telebirrTx, setTelebirrTx] = useState(null);
+  const [telebirrPhone, setTelebirrPhone] = useState('');
+  const [telebirrVerifying, setTelebirrVerifying] = useState(false);
   const [searchParams, setSearchParams] = useSearchParams();
 
   // Daily Shift / Register Summary State
@@ -122,6 +128,40 @@ export default function PosPage() {
           }
         } catch (err) {
           setErrorMessage(err?.response?.data?.error?.message || err.message || 'Chapa return verification failed');
+        } finally {
+          setIsLoading(false);
+        }
+      })();
+    }
+  }, [searchParams]);
+
+  // Handle return from Telebirr redirect if URL contains merch_order_id or order_id
+  useEffect(() => {
+    const orderId = searchParams.get('merch_order_id') || searchParams.get('order_id') || searchParams.get('out_trade_no');
+    if (orderId && searchParams.get('telebirr') === 'true') {
+      (async () => {
+        try {
+          setIsLoading(true);
+          const res = await telebirrApi.verify(orderId);
+          const data = res.data?.data || res.data;
+          if (data?.verified && data?.payment) {
+            const currentSaleId = data.payment.allocations?.[0]?.reference_id;
+            if (currentSaleId) {
+              const completedSaleRes = await salesApi.get(currentSaleId);
+              setActiveSale(completedSaleRes.data?.sale);
+              const receiptRes = await salesApi.getReceipt(currentSaleId);
+              setReceiptData(receiptRes.data?.receipt);
+              setShowReceiptModal(true);
+            }
+            setSuccessMessage(`Telebirr payment (${orderId}) verified and settled successfully!`);
+            searchParams.delete('merch_order_id');
+            searchParams.delete('order_id');
+            searchParams.delete('out_trade_no');
+            searchParams.delete('telebirr');
+            setSearchParams(searchParams, { replace: true });
+          }
+        } catch (err) {
+          setErrorMessage(err?.response?.data?.error?.message || err.message || 'Telebirr return verification failed');
         } finally {
           setIsLoading(false);
         }
@@ -420,11 +460,14 @@ export default function PosPage() {
     setCreditOverrideReason('');
     setChapaTx(null);
     setChapaVerifying(false);
+    setTelebirrTx(null);
+    setTelebirrVerifying(false);
 
     // Auto-fill customer info if selected
     const cust = customers.find((c) => String(c.id) === String(selectedCustomerId));
     setChapaEmail(cust?.email || '');
     setChapaPhone(cust?.phone || '');
+    setTelebirrPhone(cust?.phone || '');
 
     setShowCheckoutModal(true);
 
@@ -572,6 +615,101 @@ export default function PosPage() {
     return () => clearInterval(pollTimer);
   }, [showCheckoutModal, chapaTx?.txRef, chapaVerifying, activeSale?.id]);
 
+  // Initialize online Telebirr transaction
+  async function handleInitializeTelebirr() {
+    setTelebirrLoading(true);
+    setCheckoutError('');
+    try {
+      const currentSale = await ensureSavedAndConfirmedSale();
+      const paidAmount = parseFloat(paymentAmountPaid);
+      if (isNaN(paidAmount) || paidAmount <= 0) {
+        throw new Error('Please enter a valid payment amount greater than 0.');
+      }
+
+      const res = await telebirrApi.initialize({
+        referenceType: 'sale',
+        referenceId: currentSale.id,
+        amount: paidAmount,
+        customerPhone: telebirrPhone.trim() || undefined,
+        returnUrl: `${window.location.origin}/payments/telebirr/success`,
+      });
+
+      const txData = res.data?.data || res.data;
+      setTelebirrTx(txData);
+
+      if (txData?.checkoutUrl) {
+        window.open(txData.checkoutUrl, '_blank', 'noopener,noreferrer');
+      }
+    } catch (err) {
+      setCheckoutError(err?.response?.data?.error?.message || err.message || 'Failed to initialize Telebirr gateway');
+    } finally {
+      setTelebirrLoading(false);
+    }
+  }
+
+  // Verify online Telebirr transaction
+  async function handleVerifyTelebirrPayment(overrideOrderId) {
+    const orderIdToVerify = overrideOrderId || telebirrTx?.merchOrderId;
+    if (!orderIdToVerify) {
+      setCheckoutError('No active Telebirr order reference to verify.');
+      return;
+    }
+    setTelebirrVerifying(true);
+    setCheckoutError('');
+    try {
+      const res = await telebirrApi.verify(orderIdToVerify);
+      const data = res.data?.data || res.data;
+      if (data?.verified && data?.payment) {
+        const currentSaleId = data.payment.allocations?.[0]?.reference_id || activeSale?.id;
+        if (currentSaleId) {
+          const completedSaleRes = await salesApi.get(currentSaleId);
+          setActiveSale(completedSaleRes.data?.sale);
+          const receiptRes = await salesApi.getReceipt(currentSaleId);
+          setReceiptData(receiptRes.data?.receipt);
+        }
+        setShowCheckoutModal(false);
+        setShowReceiptModal(true);
+        setSuccessMessage(`Telebirr payment (${orderIdToVerify}) confirmed! Sale completed.`);
+      } else {
+        setCheckoutError(data?.message || 'Payment has not been completed yet in Telebirr app. Please confirm on your mobile and click verify again.');
+      }
+    } catch (err) {
+      setCheckoutError(err?.response?.data?.error?.message || err.message || 'Verification failed');
+    } finally {
+      setTelebirrVerifying(false);
+    }
+  }
+
+  // Auto-poll Telebirr transaction while modal is open waiting for customer payment
+  useEffect(() => {
+    if (!showCheckoutModal || !telebirrTx?.merchOrderId || telebirrVerifying) return;
+
+    const pollTimer = setInterval(async () => {
+      try {
+        const res = await telebirrApi.verify(telebirrTx.merchOrderId);
+        const data = res.data?.data || res.data;
+        if (data?.verified && data?.payment) {
+          clearInterval(pollTimer);
+          const currentSaleId = data.payment.allocations?.[0]?.reference_id || activeSale?.id;
+          if (currentSaleId) {
+            const completedSaleRes = await salesApi.get(currentSaleId);
+            setActiveSale(completedSaleRes.data?.sale);
+            const receiptRes = await salesApi.getReceipt(currentSaleId);
+            setReceiptData(receiptRes.data?.receipt);
+          }
+          setShowCheckoutModal(false);
+          setShowReceiptModal(true);
+          setSuccessMessage(`Telebirr payment confirmed! Sale completed.`);
+          setTelebirrTx(null);
+        }
+      } catch {
+        // Silently continue polling
+      }
+    }, 4000);
+
+    return () => clearInterval(pollTimer);
+  }, [showCheckoutModal, telebirrTx?.merchOrderId, telebirrVerifying, activeSale?.id]);
+
   // Load and open Daily Shift / Register Summary (Z-Report)
   async function handleOpenShiftSummary() {
     setShowShiftModal(true);
@@ -602,6 +740,7 @@ export default function PosPage() {
 
       let cashTotal = 0;
       let chapaTotal = 0;
+      let telebirrTotal = 0;
       let cardTotal = 0;
       let otherTotal = 0;
 
@@ -609,21 +748,23 @@ export default function PosPage() {
         const amt = Number(p.amount || 0);
         if (p.payment_method === 'cash') cashTotal += amt;
         else if (p.payment_method === 'chapa') chapaTotal += amt;
+        else if (p.payment_method === 'telebirr') telebirrTotal += amt;
         else if (p.payment_method === 'card') cardTotal += amt;
         else otherTotal += amt;
       });
 
       setShiftData({
         date: new Date().toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'short', day: 'numeric' }),
-        branchName: branches.find((b) => String(b.id) === String(selectedBranchId))?.name || user?.branch_name || 'Piassa Main Branch',
+        branchName: branches.find((b) => String(b.id) === String(selectedBranchId))?.name || user?.branch_name || 'Kombolcha City Pharmacy',
         cashierName: user?.name || 'Current Cashier',
         completedCount: completedSales.length,
         totalSalesAmount,
         cashTotal,
         chapaTotal,
+        telebirrTotal,
         cardTotal,
         otherTotal,
-        totalCollected: cashTotal + chapaTotal + cardTotal + otherTotal,
+        totalCollected: cashTotal + chapaTotal + telebirrTotal + cardTotal + otherTotal,
         sales: completedSales.slice(0, 15),
       });
     } catch (err) {
@@ -664,6 +805,10 @@ export default function PosPage() {
       if (paymentMode === 'immediate') {
         if (paymentMethod === 'chapa' && chapaTx) {
           await handleVerifyChapaPayment();
+          return;
+        }
+        if (paymentMethod === 'telebirr' && telebirrTx) {
+          await handleVerifyTelebirrPayment();
           return;
         }
 
@@ -1240,8 +1385,9 @@ export default function PosPage() {
                     <option value="cash">Cash</option>
                     <option value="card">Debit / Credit Card</option>
                     <option value="bank_transfer">Bank Transfer (Manual)</option>
-                    <option value="mobile_money">Mobile Money (Telebirr / CBEBirr)</option>
+                    <option value="mobile_money">Mobile Money (CBEBirr / Other)</option>
                     <option value="chapa">Chapa Gateway (Online / Telebirr / Cards)</option>
+                    <option value="telebirr">Telebirr Gateway (Direct Ethio Telecom)</option>
                   </select>
                 </div>
 
@@ -1331,6 +1477,86 @@ export default function PosPage() {
                   </div>
                 )}
 
+                {/* Telebirr Direct Payment Integration UI */}
+                {paymentMethod === 'telebirr' && (
+                  <div className="p-3.5 bg-gradient-to-br from-blue-50 via-cyan-50 to-blue-100/50 border border-blue-200 rounded-xl space-y-3">
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-2">
+                        <span className="inline-flex items-center justify-center w-7 h-7 rounded-lg bg-[#005cb9] text-white font-black text-xs shadow-xs">
+                          tb
+                        </span>
+                        <div>
+                          <span className="text-xs font-bold text-slate-800 block">Telebirr SuperApp Gateway</span>
+                          <span className="text-[10px] text-slate-500">Ethio Telecom Mobile Money • H5 PayGate</span>
+                        </div>
+                      </div>
+                      <span className="text-[10px] font-semibold uppercase px-2 py-0.5 rounded bg-blue-100 text-blue-800">
+                        Official Gateway
+                      </span>
+                    </div>
+
+                    <div>
+                      <label className="block text-[11px] font-medium text-slate-700 mb-0.5">Customer Mobile Number</label>
+                      <input
+                        type="tel"
+                        value={telebirrPhone}
+                        onChange={(e) => setTelebirrPhone(e.target.value)}
+                        placeholder="0911223344"
+                        className="w-full border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs bg-white focus:ring-2 focus:ring-blue-500"
+                      />
+                    </div>
+
+                    {telebirrTx ? (
+                      <div className="bg-white p-3 rounded-lg border border-blue-300 space-y-2">
+                        <div className="flex justify-between items-center text-xs">
+                          <span className="text-slate-500">Order ID:</span>
+                          <span className="font-mono font-bold text-slate-800 text-[11px]">{telebirrTx.merchOrderId}</span>
+                        </div>
+                        {telebirrTx.prepayId && (
+                          <div className="flex justify-between items-center text-xs">
+                            <span className="text-slate-500">Prepay ID:</span>
+                            <span className="font-mono text-slate-600 text-[10px]">{telebirrTx.prepayId}</span>
+                          </div>
+                        )}
+                        <p className="text-[11px] text-slate-600">
+                          Telebirr checkout window opened. Customer can complete payment in Telebirr app or USSD.
+                        </p>
+                        <div className="flex items-center gap-2 pt-1">
+                          {telebirrTx.checkoutUrl && (
+                            <a
+                              href={telebirrTx.checkoutUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="text-xs text-blue-600 hover:text-blue-800 underline font-medium"
+                            >
+                              Re-open Checkout Link ↗
+                            </a>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => handleVerifyTelebirrPayment()}
+                            disabled={telebirrVerifying}
+                            className="ml-auto px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-bold transition flex items-center gap-1.5 shadow-xs"
+                          >
+                            {telebirrVerifying ? 'Checking Status...' : 'Verify Payment Now'}
+                          </button>
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="pt-1">
+                        <button
+                          type="button"
+                          onClick={handleInitializeTelebirr}
+                          disabled={telebirrLoading}
+                          className="w-full py-2 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-lg text-xs transition flex items-center justify-center gap-2 shadow-xs"
+                        >
+                          {telebirrLoading ? 'Connecting to Ethio Telecom...' : 'Pay with Telebirr (Open PayGate)'}
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                )}
+
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1">
                     Amount Tendered / Paid (ETB)
@@ -1342,11 +1568,33 @@ export default function PosPage() {
                     onChange={(e) => setPaymentAmountPaid(e.target.value)}
                     className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-emerald-500 font-mono font-bold"
                   />
-                  {Number(paymentAmountPaid) < finalTotal && (
-                    <p className="text-[11px] text-amber-600 mt-1">
-                      Partial payment: {finalTotal - Number(paymentAmountPaid)} ETB will remain outstanding.
-                    </p>
-                  )}
+
+                  {/* ── Change-due calculator ── */}
+                  {(() => {
+                    const tendered = Number(paymentAmountPaid) || 0;
+                    const change   = tendered - finalTotal;
+                    if (tendered <= 0) return null;
+                    if (change > 0) return (
+                      <div className="mt-2 flex items-center justify-between bg-emerald-50 border border-emerald-200 rounded-xl px-4 py-2.5">
+                        <span className="text-xs font-semibold text-emerald-700">Change Due</span>
+                        <span className="text-2xl font-black text-emerald-700 font-mono tracking-tight">
+                          ETB {change.toFixed(2)}
+                        </span>
+                      </div>
+                    );
+                    if (change === 0) return (
+                      <div className="mt-2 flex items-center justify-between bg-blue-50 border border-blue-200 rounded-xl px-4 py-2">
+                        <span className="text-xs font-semibold text-blue-700">Exact Amount</span>
+                        <span className="text-sm font-black text-blue-700">✓ No change required</span>
+                      </div>
+                    );
+                    // change < 0 — partial payment
+                    return (
+                      <p className="text-[11px] text-amber-600 mt-1 font-medium">
+                        Partial payment — <strong>ETB {Math.abs(change).toFixed(2)}</strong> will remain outstanding on account.
+                      </p>
+                    );
+                  })()}
                 </div>
               </div>
             )}
@@ -1457,8 +1705,8 @@ export default function PosPage() {
 
       {/* Itemized Receipt Modal */}
       {showReceiptModal && receiptData && (
-        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-2xl shadow-2xl max-w-lg w-full p-6 flex flex-col max-h-[90vh]">
+        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center z-50 p-4 print:bg-transparent print:inset-auto print:p-0 print:block">
+          <div className="bg-white rounded-2xl shadow-2xl max-w-lg w-full p-6 flex flex-col max-h-[90vh] print:shadow-none print:rounded-none print:max-h-none print:max-w-none print:w-full print:p-4 receipt-printable">
             <div className="border-b border-dashed border-slate-300 pb-4 text-center">
               <h3 className="font-black text-xl text-slate-800 tracking-wide">ETHIOCODES PHARMACY</h3>
               <p className="text-xs text-slate-500 mt-1">{receiptData.branch.name} • {receiptData.branch.code}</p>
@@ -1476,7 +1724,7 @@ export default function PosPage() {
             </div>
 
             {/* Receipt Line Items */}
-            <div className="flex-1 overflow-y-auto py-3 space-y-2 text-xs">
+            <div className="flex-1 overflow-y-auto py-3 space-y-2 text-xs print:overflow-visible">
               {receiptData.lines.map((line, idx) => (
                 <div key={idx} className="border-b border-slate-100 pb-1.5">
                   <div className="flex justify-between font-medium text-slate-800">
@@ -1517,8 +1765,8 @@ export default function PosPage() {
               </div>
             </div>
 
-            {/* Close / Print actions */}
-            <div className="mt-4 pt-3 border-t border-slate-200 flex gap-2">
+            {/* Close / Print actions — hidden when printing */}
+            <div className="mt-4 pt-3 border-t border-slate-200 flex gap-2 print:hidden">
               <button
                 type="button"
                 onClick={() => {
@@ -1526,7 +1774,7 @@ export default function PosPage() {
                 }}
                 className="flex-1 py-2 px-4 bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium text-sm rounded-xl transition"
               >
-                Print
+                🖨️ Print Receipt
               </button>
               <button
                 type="button"

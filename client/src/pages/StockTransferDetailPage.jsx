@@ -5,6 +5,7 @@ import { storageLocationsApi } from '../features/organizations/api.js';
 import { Can } from '../features/auth/Can.jsx';
 import PageHeader from '../components/common/PageHeader.jsx';
 import StatusBadge from '../components/common/StatusBadge.jsx';
+import { SkeletonPage } from '../components/common/Skeleton.jsx';
 
 export default function StockTransferDetailPage() {
   const { id } = useParams();
@@ -395,9 +396,8 @@ export default function StockTransferDetailPage() {
 
   if (loading) {
     return (
-      <div className="p-12 text-center text-slate-400">
-        <div className="inline-block animate-spin rounded-full h-8 w-8 border-b-2 border-emerald-600 mb-3" />
-        <p className="text-sm font-medium">Loading transfer details...</p>
+      <div className="p-6">
+        <SkeletonPage cards={3} tableRows={5} tableCols={4} />
       </div>
     );
   }

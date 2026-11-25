@@ -7,6 +7,7 @@ import { productsApi } from '../features/products/api.js';
 import { organizationsApi, branchesApi } from '../features/organizations/api.js';
 import { unitsApi } from './productMasterApis.js';
 import { Can } from '../features/auth/Can.jsx';
+import { SkeletonTable } from '../components/common/Skeleton.jsx';
 
 const STATUS_OPTIONS = [
   { value: '', label: 'All Statuses' },
@@ -329,7 +330,7 @@ function PurchaseOrdersPage() {
       {/* Purchase Orders Table Card */}
       <div className="bg-white rounded-xl border border-slate-200/80 shadow-xs overflow-hidden">
         {loading ? (
-          <div className="p-8 text-center text-slate-500 text-sm">Loading purchase orders…</div>
+          <SkeletonTable rows={6} cols={7} />
         ) : pos.length === 0 ? (
           <div className="p-8 text-center text-slate-500 text-sm">No purchase orders found.</div>
         ) : (

@@ -2,6 +2,16 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../features/auth/AuthContext.jsx';
 import reportsApi from '../features/reports/api.js';
+import { SkeletonPage } from '../components/common/Skeleton.jsx';
+import {
+  AreaChart,
+  Area,
+  XAxis,
+  YAxis,
+  CartesianGrid,
+  Tooltip,
+  ResponsiveContainer,
+} from 'recharts';
 import {
   TrendUpIcon,
   WarningIcon,
@@ -203,6 +213,14 @@ export default function DashboardOverviewPage() {
 
   return (
     <div className="space-y-6 select-none">
+      {/* ── Full-page skeleton while first load is in flight ── */}
+      {isLoading && !liveData && (
+        <SkeletonPage cards={5} tableRows={6} tableCols={5} />
+      )}
+
+      {/* Main dashboard content — rendered once data arrives (or stays from previous load) */}
+      {(!isLoading || liveData) && (
+      <>
       {/* Top Banner / Welcome Row */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-1">
         <div>
@@ -428,66 +446,54 @@ export default function DashboardOverviewPage() {
               </div>
             </div>
 
-            {/* SVG Curved Chart */}
-            <div className="mt-6 relative h-56 w-full">
-              <svg
-                viewBox="0 0 740 200"
-                className="w-full h-full overflow-visible select-none pointer-events-none"
-              >
-                <defs>
-                  <linearGradient id="salesGrad" x1="0%" y1="0%" x2="0%" y2="100%">
-                    <stop offset="0%" stopColor="#3B82F6" stopOpacity="0.25" />
-                    <stop offset="100%" stopColor="#3B82F6" stopOpacity="0.0" />
-                  </linearGradient>
-                </defs>
-
-                {/* Horizontal Guide lines */}
-                <line x1="30" y1="40" x2="720" y2="40" stroke="#F1F5F9" strokeDasharray="4 4" />
-                <line x1="30" y1="90" x2="720" y2="90" stroke="#F1F5F9" strokeDasharray="4 4" />
-                <line x1="30" y1="140" x2="720" y2="140" stroke="#F1F5F9" strokeDasharray="4 4" />
-
-                {/* Smooth Curve Area Fill */}
-                <path
-                  d="M 40,150 C 70,140 80,135 100,130 C 130,135 140,145 160,140 C 190,120 200,105 220,100 C 250,105 260,115 280,110 C 310,95 320,85 340,80 C 370,85 380,95 400,90 C 430,75 440,65 460,60 C 490,65 500,75 520,70 C 550,68 560,66 580,65 C 610,58 620,52 640,50 C 670,42 680,38 700,35 L 700,180 L 40,180 Z"
-                  fill="url(#salesGrad)"
-                />
-
-                {/* Smooth Line Stroke */}
-                <path
-                  d="M 40,150 C 70,140 80,135 100,130 C 130,135 140,145 160,140 C 190,120 200,105 220,100 C 250,105 260,115 280,110 C 310,95 320,85 340,80 C 370,85 380,95 400,90 C 430,75 440,65 460,60 C 490,65 500,75 520,70 C 550,68 560,66 580,65 C 610,58 620,52 640,50 C 670,42 680,38 700,35"
-                  fill="none"
-                  stroke="#2563EB"
-                  strokeWidth="3.5"
-                  strokeLinecap="round"
-                />
-
-                {/* Data Points */}
-                {monthlyData.map((pt, i) => (
-                  <circle
-                    key={i}
-                    cx={pt.x}
-                    cy={pt.y}
-                    r={hoveredMonth === pt.month ? '6' : '4'}
-                    fill="#FFFFFF"
-                    stroke="#2563EB"
-                    strokeWidth="2.5"
-                    className="transition-all"
+            {/* Recharts Area Chart — fully dynamic from live data */}
+            <div className="mt-4 relative h-48 w-full">
+              <ResponsiveContainer width="100%" height="100%">
+                <AreaChart
+                  data={rawMonthly.map((m) => ({ month: m.month, total: m.total }))}
+                  margin={{ top: 10, right: 20, left: 0, bottom: 0 }}
+                >
+                  <defs>
+                    <linearGradient id="salesGradient" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stopColor="#2563EB" stopOpacity={0.3} />
+                      <stop offset="100%" stopColor="#2563EB" stopOpacity={0.02} />
+                    </linearGradient>
+                  </defs>
+                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#E2E8F0" />
+                  <XAxis
+                    dataKey="month"
+                    axisLine={false}
+                    tickLine={false}
+                    tick={{ fontSize: 10, fill: '#94A3B8', fontWeight: 600 }}
                   />
-                ))}
-
-                {/* Month Labels */}
-                {monthlyData.map((pt, i) => (
-                  <text
-                    key={i}
-                    x={pt.x}
-                    y="195"
-                    textAnchor="middle"
-                    className="text-[10px] fill-slate-400 font-semibold"
-                  >
-                    {pt.month}
-                  </text>
-                ))}
-              </svg>
+                  <YAxis
+                    axisLine={false}
+                    tickLine={false}
+                    tick={{ fontSize: 10, fill: '#94A3B8' }}
+                    tickFormatter={(v) => `${(v / 1000).toFixed(0)}k`}
+                  />
+                  <Tooltip
+                    contentStyle={{
+                      backgroundColor: '#0F172A',
+                      border: 'none',
+                      borderRadius: 8,
+                      fontSize: 12,
+                      color: '#fff',
+                    }}
+                    labelStyle={{ color: '#94A3B8', fontWeight: 600 }}
+                    formatter={(value) => [`${Number(value).toLocaleString()} ETB`, 'Sales']}
+                  />
+                  <Area
+                    type="monotone"
+                    dataKey="total"
+                    stroke="#2563EB"
+                    strokeWidth={2.5}
+                    fill="url(#salesGradient)"
+                    dot={{ fill: '#fff', stroke: '#2563EB', strokeWidth: 2, r: 3 }}
+                    activeDot={{ r: 5, fill: '#2563EB', stroke: '#fff', strokeWidth: 2 }}
+                  />
+                </AreaChart>
+              </ResponsiveContainer>
             </div>
           </div>
 
@@ -930,6 +936,8 @@ export default function DashboardOverviewPage() {
           </div>
         </div>
       </div>
+      </>
+      )} {/* end (!isLoading || liveData) */}
     </div>
   );
 }

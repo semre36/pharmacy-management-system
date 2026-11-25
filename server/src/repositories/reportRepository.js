@@ -302,11 +302,11 @@ class ReportRepository {
       SELECT 
         p.name, 
         COALESCE(c.name, 'General Medication') AS category,
-        COALESCE(SUM(si.quantity), 0) AS units_sold,
-        COALESCE(SUM(si.line_total), 0) AS total_revenue
-      FROM sale_items si
-      JOIN sales s ON si.sale_id = s.id
-      JOIN products p ON si.product_id = p.id
+        COALESCE(SUM(sl.quantity), 0) AS units_sold,
+        COALESCE(SUM(sl.line_total), 0) AS total_revenue
+      FROM sale_lines sl
+      JOIN sales s ON sl.sale_id = s.id
+      JOIN products p ON sl.product_id = p.id
       LEFT JOIN categories c ON p.category_id = c.id
       WHERE s.organization_id = ? AND s.status = 'completed'
       GROUP BY p.id, p.name, c.name

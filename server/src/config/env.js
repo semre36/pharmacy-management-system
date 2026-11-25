@@ -52,6 +52,14 @@ const env = {
     encryptionKey: process.env.CHAPA_ENCRYPTION_KEY || '',
     baseUrl: process.env.CHAPA_BASE_URL || 'https://api.chapa.co/v1',
   },
+  telebirr: {
+    merchantAppId: process.env.TELEBIRR_MERCHANT_APP_ID || '',
+    fabricAppId: process.env.TELEBIRR_FABRIC_APP_ID || '',
+    shortCode: process.env.TELEBIRR_SHORT_CODE || '',
+    appSecret: process.env.TELEBIRR_APP_SECRET || '',
+    privateKey: process.env.TELEBIRR_PRIVATE_KEY || '',
+    environment: process.env.TELEBIRR_ENVIRONMENT || 'test',
+  },
 };
 
 export default env;

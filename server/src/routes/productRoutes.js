@@ -1,6 +1,6 @@
 import { Router } from 'express';
 
-import productController from '../controllers/productController.js';
+import productController, { uploadProductImage } from '../controllers/productController.js';
 import authenticate from '../middleware/authenticate.js';
 import requirePermission from '../middleware/requirePermission.js';
 
@@ -18,5 +18,9 @@ router.put('/products/:id/active-ingredients', requirePermission('product.update
 router.put('/products/:id/units', requirePermission('product.update'), productController.setUnits);
 router.put('/products/:id/unit-conversions', requirePermission('product.update'), productController.setConversions);
 router.put('/products/:id/relationships', requirePermission('product.update'), productController.setRelationships);
+
+// Product image upload / removal
+router.post('/products/:id/image', requirePermission('product.update'), uploadProductImage, productController.uploadImage);
+router.delete('/products/:id/image', requirePermission('product.update'), productController.deleteImage);
 
 export default router;

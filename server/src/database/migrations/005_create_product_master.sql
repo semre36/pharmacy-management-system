@@ -206,7 +206,6 @@ CREATE TABLE IF NOT EXISTS product_unit_conversions (
   UNIQUE KEY uq_puc_from_to (product_id, from_unit_id, to_unit_id),
   KEY idx_puc_product (product_id),
   CONSTRAINT chk_puc_factor_positive CHECK (factor > 0),
-  CONSTRAINT chk_puc_from_to_diff CHECK (from_unit_id <> to_unit_id),
   CONSTRAINT fk_puc_product FOREIGN KEY (product_id) REFERENCES products (id) ON DELETE CASCADE ON UPDATE CASCADE,
   CONSTRAINT fk_puc_from FOREIGN KEY (from_unit_id) REFERENCES units (id) ON DELETE RESTRICT ON UPDATE CASCADE,
   CONSTRAINT fk_puc_to FOREIGN KEY (to_unit_id) REFERENCES units (id) ON DELETE RESTRICT ON UPDATE CASCADE
@@ -222,7 +221,6 @@ CREATE TABLE IF NOT EXISTS product_relationships (
   PRIMARY KEY (id),
   UNIQUE KEY uq_pr_product_related_type (product_id, related_product_id, relationship_type),
   KEY idx_pr_related (related_product_id),
-  CONSTRAINT chk_pr_no_self CHECK (product_id <> related_product_id),
   CONSTRAINT fk_pr_product FOREIGN KEY (product_id) REFERENCES products (id) ON DELETE CASCADE ON UPDATE CASCADE,
   CONSTRAINT fk_pr_related FOREIGN KEY (related_product_id) REFERENCES products (id) ON DELETE RESTRICT ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

@@ -1,11 +1,35 @@
-import { useEffect, useState, useContext } from 'react';
+import { useEffect, useState, useRef, useContext } from 'react';
 import { Link } from 'react-router-dom';
 
-import { productsApi } from '../features/products/api.js';
+import { productsApi, resolveProductImageUrl } from '../features/products/api.js';
 import { organizationsApi } from '../features/organizations/api.js';
 import { Can } from '../features/auth/Can.jsx';
 import { AuthContext } from '../features/auth/AuthContext.jsx';
 import { brandsApi, categoriesApi, dosageFormsApi, genericsApi, manufacturersApi, routesApi, therapeuticCategoriesApi } from './productMasterApis.js';
+
+/** Pill placeholder used when a product has no image */
+function ProductThumb({ imageUrl, name, size = 'sm' }) {
+  const dim = size === 'lg' ? 'w-20 h-20' : 'w-9 h-9';
+  const src = resolveProductImageUrl(imageUrl);
+  if (src) {
+    return (
+      <img
+        src={src}
+        alt={name}
+        className={`${dim} rounded-lg object-contain border border-slate-100 bg-slate-50`}
+      />
+    );
+  }
+  return (
+    <div className={`${dim} rounded-lg bg-slate-100 flex items-center justify-center`}>
+      <svg viewBox="0 0 48 48" fill="none" className="w-6 h-6 opacity-40">
+        <rect x="10" y="20" width="28" height="8" rx="4" fill="#94A3B8" />
+        <rect x="22" y="8" width="4" height="32" rx="2" fill="#64748B" />
+        <circle cx="24" cy="24" r="4" fill="#CBD5E1" />
+      </svg>
+    </div>
+  );
+}
 
 const PRESCRIPTION_OPTIONS = [
   { value: 'prescription', label: 'Prescription' },
@@ -47,6 +71,11 @@ function ProductsPage() {
   const [editing, setEditing] = useState(null);
   const [form, setForm] = useState({});
   const [submitting, setSubmitting] = useState(false);
+
+  // Image upload state
+  const [uploadingImageForId, setUploadingImageForId] = useState(null);
+  const [imageUploading, setImageUploading] = useState(false);
+  const imageInputRef = useRef(null);
 
   const [orgs, setOrgs] = useState([]);
   const [brands, setBrands] = useState([]);
@@ -151,6 +180,7 @@ function ProductsPage() {
       minStockLevel: product.min_stock_level ?? '',
       maxStockLevel: product.max_stock_level ?? '',
       reorderLevel: product.reorder_level ?? '',
+      sellingPrice: product.selling_price ?? '',
       status: product.status,
     });
     setShowForm(true);
@@ -189,6 +219,7 @@ function ProductsPage() {
           minStockLevel: form.minStockLevel === '' ? null : Number(form.minStockLevel),
           maxStockLevel: form.maxStockLevel === '' ? null : Number(form.maxStockLevel),
           reorderLevel: form.reorderLevel === '' ? null : Number(form.reorderLevel),
+          sellingPrice: form.sellingPrice === '' ? 0 : Number(form.sellingPrice),
           status: form.status,
         });
         setNotice('Product updated.');
@@ -214,6 +245,7 @@ function ProductsPage() {
           minStockLevel: form.minStockLevel === '' ? null : Number(form.minStockLevel),
           maxStockLevel: form.maxStockLevel === '' ? null : Number(form.maxStockLevel),
           reorderLevel: form.reorderLevel === '' ? null : Number(form.reorderLevel),
+          sellingPrice: form.sellingPrice === '' ? 0 : Number(form.sellingPrice),
         });
         setNotice('Product created.');
       }
@@ -225,6 +257,33 @@ function ProductsPage() {
       setError(err.message);
     } finally {
       setSubmitting(false);
+    }
+  }
+
+  async function handleImageUpload(productId, file) {
+    if (!file) return;
+    setImageUploading(true);
+    setError(null);
+    try {
+      await productsApi.uploadImage(productId, file);
+      setNotice('Product image updated.');
+      setUploadingImageForId(null);
+      await load();
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setImageUploading(false);
+    }
+  }
+
+  async function handleDeleteImage(productId) {
+    setError(null);
+    try {
+      await productsApi.deleteImage(productId);
+      setNotice('Product image removed.');
+      await load();
+    } catch (err) {
+      setError(err.message);
     }
   }
 
@@ -248,6 +307,7 @@ function ProductsPage() {
   const totalPages = Math.max(1, Math.ceil(total / limit));
 
   return (
+    <>
     <div className="max-w-6xl">
       <div className="flex items-center justify-between">
         <h1 className="text-xl font-bold text-slate-900">Products</h1>
@@ -369,11 +429,29 @@ function ProductsPage() {
               </fieldset>
 
               <fieldset>
-                <legend className="font-semibold text-slate-800 text-sm">Storage Requirement / Stock Policy</legend>
+                <legend className="font-semibold text-slate-800 text-sm">Storage Requirement</legend>
                 <div className="mt-2 grid grid-cols-4 gap-4">
                   <select value={form.storageRequirement ?? 'normal'} onChange={(e) => setForm({ ...form, storageRequirement: e.target.value })} className="rounded-lg border border-slate-300 px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none">
                     {STORAGE_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
                   </select>
+                </div>
+              </fieldset>
+
+              <fieldset>
+                <legend className="font-semibold text-slate-800 text-sm">Pricing & Stock Policy</legend>
+                <div className="mt-2 grid grid-cols-4 gap-4">
+                  <div className="col-span-1">
+                    <label className="block text-xs text-slate-500 mb-1">Selling Price (ETB) *</label>
+                    <input
+                      type="number"
+                      step="0.01"
+                      min="0"
+                      placeholder="0.00"
+                      value={form.sellingPrice ?? ''}
+                      onChange={(e) => setForm({ ...form, sellingPrice: e.target.value })}
+                      className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none font-mono"
+                    />
+                  </div>
                   <input type="number" placeholder="Min stock level" value={form.minStockLevel ?? ''} onChange={(e) => setForm({ ...form, minStockLevel: e.target.value })} className="rounded-lg border border-slate-300 px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none" />
                   <input type="number" placeholder="Max stock level" value={form.maxStockLevel ?? ''} onChange={(e) => setForm({ ...form, maxStockLevel: e.target.value })} className="rounded-lg border border-slate-300 px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none" />
                   <input type="number" placeholder="Reorder level" value={form.reorderLevel ?? ''} onChange={(e) => setForm({ ...form, reorderLevel: e.target.value })} className="rounded-lg border border-slate-300 px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none" />
@@ -409,10 +487,12 @@ function ProductsPage() {
             <table className="w-full text-sm">
               <thead>
                 <tr className="border-b border-slate-200 text-left text-slate-600">
+                  <th className="p-3 font-medium w-14">Image</th>
                   <th className="p-3 font-medium">Code</th>
                   <th className="p-3 font-medium">Name</th>
                   <th className="p-3 font-medium">Brand</th>
                   <th className="p-3 font-medium">Generic</th>
+                  <th className="p-3 font-medium">Price (ETB)</th>
                   <th className="p-3 font-medium">Classification</th>
                   <th className="p-3 font-medium">Status</th>
                   <th className="p-3 font-medium">Actions</th>
@@ -421,18 +501,52 @@ function ProductsPage() {
               <tbody>
                 {products.map((p) => (
                   <tr key={p.id} className="border-b border-slate-100 last:border-0">
+                    <td className="p-3">
+                      <div className="relative group w-9">
+                        <ProductThumb imageUrl={p.image_url} name={p.name} />
+                        <Can permission="product.update">
+                          <button
+                            type="button"
+                            title="Change image"
+                            onClick={() => {
+                              setUploadingImageForId(p.id);
+                              setTimeout(() => imageInputRef.current?.click(), 50);
+                            }}
+                            className="absolute inset-0 flex items-center justify-center rounded-lg bg-black/40 opacity-0 group-hover:opacity-100 transition"
+                          >
+                            <svg className="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z" />
+                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z" />
+                            </svg>
+                          </button>
+                        </Can>
+                      </div>
+                    </td>
                     <td className="p-3 font-mono text-xs">{p.code}</td>
                     <td className="p-3">{p.name}</td>
                     <td className="p-3">{p.brand_name || '—'}</td>
                     <td className="p-3">{p.generic_name || '—'}</td>
+                    <td className="p-3 font-mono font-semibold text-emerald-700">
+                      {p.selling_price != null ? `ETB ${Number(p.selling_price).toFixed(2)}` : '—'}
+                    </td>
                     <td className="p-3">{p.prescription_classification}</td>
                     <td className="p-3">
                       <span className={`px-2 py-0.5 rounded text-xs ${p.status === 'active' ? 'bg-green-100 text-green-700' : 'bg-slate-200 text-slate-600'}`}>{p.status}</span>
                     </td>
-                    <td className="p-3 space-x-2">
+                    <td className="p-3 space-x-2 whitespace-nowrap">
                       <Link to={`/master-data/products/${p.id}`} className="text-sky-700 hover:underline">View</Link>
                       <Can permission="product.update">
                         <button onClick={() => openEdit(p)} className="text-sky-700 hover:underline">Edit</button>
+                      </Can>
+                      <Can permission="product.update">
+                        {p.image_url && (
+                          <button
+                            onClick={() => handleDeleteImage(p.id)}
+                            className="text-rose-500 hover:underline text-xs"
+                          >
+                            Remove img
+                          </button>
+                        )}
                       </Can>
                       <Can permission="product.deactivate">
                         <button onClick={() => toggleStatus(p)} className="text-slate-700 hover:underline">
@@ -456,7 +570,32 @@ function ProductsPage() {
         )}
       </div>
     </div>
-  );
+    <input
+      ref={imageInputRef}
+      type="file"
+      accept="image/jpeg,image/png,image/webp,image/gif"
+      className="hidden"
+      onChange={(e) => {
+        const file = e.target.files?.[0];
+        if (file && uploadingImageForId) {
+          handleImageUpload(uploadingImageForId, file);
+        }
+        e.target.value = '';
+      }}
+    />
+    {imageUploading && (
+      <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40">
+        <div className="bg-white rounded-xl shadow-xl px-8 py-6 flex items-center gap-3">
+          <svg className="animate-spin w-5 h-5 text-blue-600" fill="none" viewBox="0 0 24 24">
+            <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+            <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8z" />
+          </svg>
+          <span className="text-sm font-semibold text-slate-700">Uploading image…</span>
+        </div>
+      </div>
+    )}
+  </>
+);
 }
 
 export default ProductsPage;

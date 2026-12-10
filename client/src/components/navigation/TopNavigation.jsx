@@ -70,22 +70,22 @@ export default function TopNavigation({ onToggleSidebar }) {
   return (
     <header className="sticky top-0 z-30 h-16 bg-white border-b border-slate-200/90 flex items-center justify-between px-4 sm:px-6 select-none shrink-0">
       {/* Left: Mobile hamburger & Search bar */}
-      <div className="flex items-center gap-3 sm:gap-4 flex-1 max-w-xl">
+      <div className="flex items-center gap-2 sm:gap-4 flex-1 min-w-0 max-w-xl">
         <button
           onClick={onToggleSidebar}
           aria-label="Toggle navigation menu"
-          className="lg:hidden p-2 rounded-lg text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition-colors focus:outline-none"
+          className="lg:hidden p-2 rounded-lg text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition-colors focus:outline-none flex-shrink-0"
         >
           <MenuIcon className="w-5 h-5 pointer-events-none" />
         </button>
 
-        <div className="flex-1">
+        <div className="flex-1 min-w-0">
           <GlobalSearchBar />
         </div>
       </div>
 
       {/* Right controls: Branch indicator, Notifications, Profile */}
-      <div className="flex items-center gap-3 sm:gap-4 ml-4">
+      <div className="flex items-center gap-2 sm:gap-3 ml-3 flex-shrink-0">
         {/* Branch / Org Pill & Switcher */}
         {user?.available_branches && user.available_branches.length > 1 ? (
           <div className="hidden md:flex items-center gap-1.5 px-3 py-1 bg-slate-100/90 border border-slate-200 rounded-full text-xs text-slate-700">

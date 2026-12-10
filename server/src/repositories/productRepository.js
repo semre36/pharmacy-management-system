@@ -1,7 +1,7 @@
 import { getPool } from '../database/pool.js';
 
 const PRODUCT_FIELDS = `
-  p.id, p.organization_id, p.code, p.barcode, p.name, p.description,
+  p.id, p.organization_id, p.code, p.barcode, p.name, p.description, p.image_url,
   p.brand_id, p.generic_id, p.dosage_form_id, p.route_id, p.category_id,
   p.therapeutic_category_id, p.manufacturer_id, p.registration_number,
   p.prescription_classification, p.controlled_classification, p.antibiotic_classification,
@@ -67,7 +67,7 @@ async function list({ search, status, brandId, genericId, categoryId, dosageForm
   );
   const [items] = await getPool().query(
     `SELECT p.id, p.organization_id, p.code, p.barcode, p.name, p.status,
-            p.selling_price,
+            p.image_url, p.selling_price,
             b.name AS brand_name, g.name AS generic_name, df.name AS dosage_form_name,
             c.name AS category_name, p.prescription_classification, p.controlled_classification,
             p.antibiotic_classification, p.storage_requirement, p.min_stock_level, p.max_stock_level,
@@ -96,7 +96,7 @@ async function findByBarcode(organizationId, barcode) {
 
 async function create(input) {
   const columns = [
-    'organization_id', 'code', 'barcode', 'name', 'description', 'brand_id', 'generic_id',
+    'organization_id', 'code', 'barcode', 'name', 'description', 'image_url', 'brand_id', 'generic_id',
     'dosage_form_id', 'route_id', 'category_id', 'therapeutic_category_id', 'manufacturer_id',
     'registration_number', 'prescription_classification', 'controlled_classification',
     'antibiotic_classification', 'storage_requirement', 'min_stock_level', 'max_stock_level',
@@ -112,7 +112,7 @@ async function create(input) {
 
 async function update(id, input) {
   const mapping = {
-    code: 'code', barcode: 'barcode', name: 'name', description: 'description',
+    code: 'code', barcode: 'barcode', name: 'name', description: 'description', imageUrl: 'image_url',
     brandId: 'brand_id', genericId: 'generic_id', dosageFormId: 'dosage_form_id',
     routeId: 'route_id', categoryId: 'category_id', therapeuticCategoryId: 'therapeutic_category_id',
     manufacturerId: 'manufacturer_id', registrationNumber: 'registration_number',
@@ -270,7 +270,12 @@ async function setRelationships(productId, items) {
   return getRelationships(productId);
 }
 
+async function updateImageUrl(id, imageUrl) {
+  await getPool().query('UPDATE products SET image_url = ? WHERE id = ?', [imageUrl, id]);
+  return findById(id);
+}
+
 export default {
-  list, findById, findByCode, findByBarcode, create, update,
+  list, findById, findByCode, findByBarcode, create, update, updateImageUrl,
   getActiveIngredients, setActiveIngredients, getUnits, setUnits, getConversions, setConversions, getRelationships, setRelationships,
 };

@@ -678,6 +678,7 @@ async function searchPosProducts(userId, { q, branchId, warehouseId, organizatio
 
   let querySql = `
     SELECT p.id, p.organization_id, p.code, p.barcode, p.name, p.selling_price,
+           p.image_url,
            p.prescription_classification, p.controlled_classification, p.antibiotic_classification,
            b.name AS brand_name, g.name AS generic_name, df.name AS dosage_form_name
     FROM products p

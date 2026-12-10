@@ -4,11 +4,24 @@ import { salesApi } from '../features/sales/api.js';
 import { paymentsApi, receivablesApi, chapaApi, telebirrApi } from '../features/finance/api.js';
 import { branchesApi } from '../features/organizations/api.js';
 import { customersApi } from '../features/partners/api.js';
+import { resolveProductImageUrl } from '../features/products/api.js';
 import { useAuth } from '../features/auth/AuthContext.jsx';
 import { Can } from '../features/auth/Can.jsx';
 import StatusBadge from '../components/common/StatusBadge.jsx';
 import ConfirmationDialog from '../components/common/ConfirmationDialog.jsx';
 import EmptyState from '../components/common/EmptyState.jsx';
+
+/** Pill/capsule SVG used as the product image placeholder */
+function ProductImagePlaceholder({ className = 'w-10 h-10' }) {
+  return (
+    <svg className={className} viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <rect width="48" height="48" rx="10" fill="#EFF6FF" />
+      <rect x="10" y="20" width="28" height="8" rx="4" fill="#BFDBFE" />
+      <rect x="22" y="8" width="4" height="32" rx="2" fill="#93C5FD" />
+      <circle cx="24" cy="24" r="4" fill="#3B82F6" fillOpacity="0.3" />
+    </svg>
+  );
+}
 
 export default function PosPage() {
   const { user, can } = useAuth();
@@ -72,6 +85,11 @@ export default function PosPage() {
   const [telebirrVerifying, setTelebirrVerifying] = useState(false);
   const [searchParams, setSearchParams] = useSearchParams();
 
+  // Quick-pick product grid (shown in body when cart is empty)
+  const [quickPickProducts, setQuickPickProducts] = useState([]);
+  const [quickPickLoading, setQuickPickLoading] = useState(false);
+  const [activeCategory, setActiveCategory] = useState('all');
+
   // Daily Shift / Register Summary State
   const [showShiftModal, setShowShiftModal] = useState(false);
   const [shiftSummaryLoading, setShiftSummaryLoading] = useState(false);
@@ -102,6 +120,19 @@ export default function PosPage() {
     }
     loadInitialData();
   }, [canOperatePos, user?.branch_id, user?.branch_name]);
+
+  // Load quick-pick products when branch is selected
+  useEffect(() => {
+    if (!selectedBranchId) return;
+    setQuickPickLoading(true);
+    salesApi.searchPosProducts({ q: '', branchId: selectedBranchId })
+      .then((res) => {
+        const products = res.data?.products || [];
+        setQuickPickProducts(products);
+      })
+      .catch(() => {})
+      .finally(() => setQuickPickLoading(false));
+  }, [selectedBranchId]);
 
   // Handle return from Chapa redirect if URL contains tx_ref
   useEffect(() => {
@@ -907,11 +938,11 @@ export default function PosPage() {
   }
 
   return (
-    <div className="flex flex-col h-[calc(100vh-5rem)] gap-4">
+    <div className="flex flex-col gap-3 -m-4 sm:-m-5 lg:-m-6 min-h-[calc(100vh-4rem)]">
       {/* Top Bar: Branch Selector, Status, Reset */}
-      <div className="flex flex-wrap items-center justify-between gap-4 p-4 bg-white border border-slate-200 rounded-xl shadow-sm">
+      <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 bg-white border-b border-slate-200 shadow-sm">
         <div className="flex items-center gap-3">
-          <div className="flex items-center justify-center w-10 h-10 rounded-lg bg-emerald-50 text-emerald-600 font-bold text-lg">
+          <div className="flex items-center justify-center w-10 h-10 rounded-lg bg-emerald-50 text-emerald-600 font-bold text-lg flex-shrink-0">
             POS
           </div>
           <div>
@@ -920,9 +951,9 @@ export default function PosPage() {
           </div>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-2">
           <div className="flex items-center gap-2">
-            <label htmlFor="pos-branch-select" className="text-xs font-medium text-slate-600">Branch:</label>
+            <label htmlFor="pos-branch-select" className="text-xs font-medium text-slate-600 hidden sm:block">Branch:</label>
             <select
               id="pos-branch-select"
               value={selectedBranchId}
@@ -930,7 +961,7 @@ export default function PosPage() {
                 setSelectedBranchId(e.target.value);
                 resetPos();
               }}
-              className="px-3 py-1.5 text-sm bg-slate-50 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500"
+              className="px-2 py-1.5 text-xs sm:text-sm bg-slate-50 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500 max-w-[180px] sm:max-w-xs"
             >
               {branches.map((b) => (
                 <option key={b.id} value={b.id}>{b.name} ({b.code})</option>
@@ -950,13 +981,14 @@ export default function PosPage() {
             type="button"
             className="px-3 py-1.5 text-xs font-medium text-slate-600 hover:text-slate-800 bg-slate-100 hover:bg-slate-200 rounded-lg transition"
           >
-            New Sale (Esc)
+            <span className="hidden sm:inline">New Sale (Esc)</span>
+            <span className="sm:hidden">New Sale</span>
           </button>
 
           <button
             onClick={handleOpenShiftSummary}
             type="button"
-            className="px-3 py-1.5 text-xs font-semibold text-slate-700 hover:text-slate-900 bg-slate-100 hover:bg-slate-200 border border-slate-300 rounded-lg transition"
+            className="hidden sm:block px-3 py-1.5 text-xs font-semibold text-slate-700 hover:text-slate-900 bg-slate-100 hover:bg-slate-200 border border-slate-300 rounded-lg transition"
             title="View Daily Register Closing Summary"
           >
             Register Closing Summary
@@ -966,22 +998,22 @@ export default function PosPage() {
 
       {/* Alert Messages */}
       {errorMessage && (
-        <div className="p-3 bg-rose-50 border border-rose-200 text-rose-700 text-sm rounded-lg flex items-center justify-between">
+        <div className="mx-4 p-3 bg-rose-50 border border-rose-200 text-rose-700 text-sm rounded-lg flex items-center justify-between">
           <span>{errorMessage}</span>
-          <button onClick={() => setErrorMessage('')} className="text-rose-500 font-bold hover:text-rose-800">✕</button>
+          <button onClick={() => setErrorMessage('')} className="text-rose-500 font-bold hover:text-rose-800 ml-2 flex-shrink-0">✕</button>
         </div>
       )}
       {successMessage && (
-        <div className="p-3 bg-emerald-50 border border-emerald-200 text-emerald-700 text-sm rounded-lg flex items-center justify-between">
+        <div className="mx-4 p-3 bg-emerald-50 border border-emerald-200 text-emerald-700 text-sm rounded-lg flex items-center justify-between">
           <span>{successMessage}</span>
-          <button onClick={() => setSuccessMessage('')} className="text-emerald-500 font-bold hover:text-emerald-800">✕</button>
+          <button onClick={() => setSuccessMessage('')} className="text-emerald-500 font-bold hover:text-emerald-800 ml-2 flex-shrink-0">✕</button>
         </div>
       )}
 
       {/* Main 2-Column POS Layout */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 flex-1 overflow-hidden">
-        {/* Left Column: Product Search & Cart Lines (col-span-8) */}
-        <div className="lg:col-span-8 flex flex-col bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden">
+      <div className="flex-1 grid grid-cols-1 xl:grid-cols-12 gap-0 xl:gap-4 overflow-hidden px-4 pb-4 xl:px-4">
+        {/* Left Column: Product Search & Cart Lines */}
+        <div className="xl:col-span-8 flex flex-col bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden min-h-[400px] xl:min-h-0 xl:h-full mb-4 xl:mb-0">
           {/* Barcode & Search Input Area */}
           <div className="p-4 border-b border-slate-200 bg-slate-50/50 relative">
             <div className="relative">
@@ -1007,67 +1039,242 @@ export default function PosPage() {
               )}
             </div>
 
-            {/* Instant search results dropdown */}
+            {/* Product card grid — shown when search has results */}
             {searchResults.length > 0 && (
-              <div className="absolute left-4 right-4 top-[4.5rem] bg-white border border-slate-300 rounded-xl shadow-xl z-20 max-h-72 overflow-y-auto divide-y divide-slate-100">
-                {searchResults.map((item) => {
-                  const isOutOfStock = item.availableQuantity <= 0;
-                  return (
-                    <div
-                      key={item.id}
-                      onClick={() => {
-                        if (isOutOfStock) {
-                          setErrorMessage(`Cannot add "${item.name}": item is out of stock.`);
-                        } else {
-                          addToCart(item);
-                        }
-                      }}
-                      className={`p-3 flex items-center justify-between cursor-pointer transition ${
-                        isOutOfStock ? 'opacity-50 bg-slate-50 cursor-not-allowed' : 'hover:bg-emerald-50/50'
-                      }`}
-                    >
-                      <div>
-                        <div className="flex items-center gap-2">
-                          <span className="font-semibold text-slate-800 text-sm">{item.name}</span>
-                          <span className="text-xs px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 font-mono">{item.code}</span>
-                          {item.prescription_classification === 'prescription' && (
-                            <span className="text-[10px] px-1.5 py-0.2 rounded bg-amber-100 text-amber-800 font-bold">Rx</span>
-                          )}
-                        </div>
-                        <div className="text-xs text-slate-500 mt-0.5">
-                          {item.generic_name && <span>{item.generic_name} • </span>}
-                          {item.dosage_form_name && <span>{item.dosage_form_name} • </span>}
-                          <span>Barcode: {item.barcode || 'N/A'}</span>
-                        </div>
-                      </div>
-
-                      <div className="text-right">
-                        <div className="font-bold text-emerald-600 text-sm">ETB {Number(item.selling_price).toFixed(2)}</div>
-                        <div className="text-xs">
-                          {isOutOfStock ? (
-                            <span className="text-rose-600 font-semibold">Out of Stock</span>
+              <div className="absolute left-4 right-4 top-[4.5rem] bg-white border border-slate-200 rounded-2xl shadow-2xl z-20 overflow-hidden">
+                <div className="flex items-center justify-between px-4 pt-3 pb-2 border-b border-slate-100">
+                  <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
+                    {searchResults.length} result{searchResults.length !== 1 ? 's' : ''} found
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setSearchResults([])}
+                    className="text-slate-400 hover:text-slate-600 text-sm font-bold leading-none"
+                  >
+                    ✕
+                  </button>
+                </div>
+                <div className="max-h-80 overflow-y-auto p-3 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
+                  {searchResults.map((item) => {
+                    const isOutOfStock = item.availableQuantity <= 0;
+                    const imgSrc = resolveProductImageUrl(item.image_url);
+                    return (
+                      <div
+                        key={item.id}
+                        onClick={() => {
+                          if (isOutOfStock) {
+                            setErrorMessage(`Cannot add "${item.name}": item is out of stock.`);
+                          } else {
+                            addToCart(item);
+                            setSearchResults([]);
+                            setSearchQuery('');
+                          }
+                        }}
+                        className={`relative flex flex-col rounded-xl border transition cursor-pointer select-none ${
+                          isOutOfStock
+                            ? 'border-slate-200 bg-slate-50 opacity-55 cursor-not-allowed'
+                            : 'border-slate-200 bg-white hover:border-emerald-400 hover:shadow-md hover:-translate-y-0.5'
+                        }`}
+                      >
+                        {/* Product image / placeholder */}
+                        <div className="flex items-center justify-center h-24 rounded-t-xl bg-slate-50 overflow-hidden border-b border-slate-100">
+                          {imgSrc ? (
+                            <img
+                              src={imgSrc}
+                              alt={item.name}
+                              className="h-full w-full object-contain p-1"
+                            />
                           ) : (
-                            <span className="text-slate-600">Stock: <strong className="text-emerald-700">{item.availableQuantity}</strong></span>
+                            <ProductImagePlaceholder className="w-14 h-14 opacity-70" />
                           )}
                         </div>
+
+                        {/* Rx badge */}
+                        {item.prescription_classification === 'prescription' && (
+                          <span className="absolute top-1.5 left-1.5 text-[9px] px-1.5 py-0.5 rounded-md bg-amber-500 text-white font-bold leading-none shadow">
+                            Rx
+                          </span>
+                        )}
+
+                        {/* Info */}
+                        <div className="p-2 flex flex-col gap-0.5 flex-1">
+                          <p className="text-xs font-semibold text-slate-800 leading-tight line-clamp-2">{item.name}</p>
+                          {item.generic_name && (
+                            <p className="text-[10px] text-slate-400 truncate">{item.generic_name}</p>
+                          )}
+                          <div className="mt-auto pt-1.5 flex items-center justify-between">
+                            <span className="text-sm font-black text-emerald-600">
+                              ETB {Number(item.selling_price).toFixed(2)}
+                            </span>
+                            <span className={`text-[10px] font-semibold px-1.5 py-0.5 rounded-full ${
+                              isOutOfStock
+                                ? 'bg-rose-100 text-rose-600'
+                                : item.availableQuantity <= 10
+                                ? 'bg-amber-100 text-amber-700'
+                                : 'bg-emerald-100 text-emerald-700'
+                            }`}>
+                              {isOutOfStock ? 'Out' : `${item.availableQuantity}`}
+                            </span>
+                          </div>
+                        </div>
+
+                        {/* Add overlay on hover */}
+                        {!isOutOfStock && (
+                          <div className="absolute inset-0 rounded-xl flex items-center justify-center opacity-0 hover:opacity-100 transition bg-emerald-600/10">
+                            <span className="bg-emerald-600 text-white text-xs font-bold px-3 py-1 rounded-full shadow">
+                              + Add
+                            </span>
+                          </div>
+                        )}
                       </div>
-                    </div>
-                  );
-                })}
+                    );
+                  })}
+                </div>
               </div>
             )}
           </div>
 
-          {/* Cart Table Area */}
-          <div className="flex-1 overflow-y-auto p-4">
+          {/* Cart Table Area OR Quick-Pick Product Grid */}
+          <div className="flex-1 overflow-y-auto">
             {cartItems.length === 0 ? (
-              <div className="h-full flex flex-col items-center justify-center text-center p-8">
-                <EmptyState
-                  title="Cart is empty"
-                  description="Scan a medicine barcode with your scanner or search by name above to begin."
-                />
+              /* ── Quick-Pick Grid ─────────────────────────────────── */
+              <div className="h-full flex flex-col">
+                {/* Category filter tabs */}
+                <div className="px-4 pt-3 pb-2 border-b border-slate-100 flex items-center gap-2 overflow-x-auto scrollbar-none flex-shrink-0">
+                  {[
+                    { key: 'all',     label: 'All' },
+                    { key: 'otc',     label: 'OTC' },
+                    { key: 'prescription', label: ' Rx' },
+                    { key: 'instock', label: 'In Stock' },
+                  ].map((tab) => (
+                    <button
+                      key={tab.key}
+                      type="button"
+                      onClick={() => setActiveCategory(tab.key)}
+                      className={`flex-shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold transition ${
+                        activeCategory === tab.key
+                          ? 'bg-emerald-600 text-white shadow-sm'
+                          : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                      }`}
+                    >
+                      {tab.label}
+                    </button>
+                  ))}
+                  <span className="ml-auto text-xs text-slate-400 flex-shrink-0">
+                    {quickPickProducts.length} products
+                  </span>
+                </div>
+
+                {/* Product cards */}
+                <div className="flex-1 overflow-y-auto p-4">
+                  {quickPickLoading ? (
+                    <div className="flex items-center justify-center h-32">
+                      <svg className="animate-spin w-6 h-6 text-emerald-500" fill="none" viewBox="0 0 24 24">
+                        <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"/>
+                        <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8z"/>
+                      </svg>
+                    </div>
+                  ) : (
+                    <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 gap-3">
+                      {quickPickProducts
+                        .filter((p) => {
+                          if (activeCategory === 'otc') return p.prescription_classification === 'otc';
+                          if (activeCategory === 'prescription') return p.prescription_classification === 'prescription';
+                          if (activeCategory === 'instock') return p.availableQuantity > 0;
+                          return true;
+                        })
+                        .map((product) => {
+                          const isOut = product.availableQuantity <= 0;
+                          const imgSrc = resolveProductImageUrl(product.image_url);
+                          const isInCart = cartItems.some((c) => c.product.id === product.id);
+                          return (
+                            <div
+                              key={product.id}
+                              onClick={() => {
+                                if (!isOut) {
+                                  addToCart(product);
+                                } else {
+                                  setErrorMessage(`"${product.name}" is out of stock.`);
+                                }
+                              }}
+                              className={`relative flex flex-col rounded-xl border transition-all cursor-pointer select-none group ${
+                                isOut
+                                  ? 'border-slate-200 bg-slate-50 opacity-50 cursor-not-allowed'
+                                  : isInCart
+                                  ? 'border-emerald-400 bg-emerald-50 shadow-sm ring-1 ring-emerald-300'
+                                  : 'border-slate-200 bg-white hover:border-emerald-400 hover:shadow-md hover:-translate-y-0.5'
+                              }`}
+                            >
+                              {/* Image */}
+                              <div className="flex items-center justify-center h-24 bg-slate-50 rounded-t-xl overflow-hidden border-b border-slate-100">
+                                {imgSrc ? (
+                                  <img src={imgSrc} alt={product.name} className="h-full w-full object-contain p-1.5" />
+                                ) : (
+                                  <ProductImagePlaceholder className="w-14 h-14 opacity-60" />
+                                )}
+                              </div>
+
+                              {/* Badges */}
+                              {product.prescription_classification === 'prescription' && (
+                                <span className="absolute top-1.5 left-1.5 text-[9px] px-1.5 py-0.5 rounded bg-amber-500 text-white font-bold shadow leading-none">Rx</span>
+                              )}
+                              {isInCart && (
+                                <span className="absolute top-1.5 right-1.5 w-4 h-4 bg-emerald-500 rounded-full flex items-center justify-center">
+                                  <svg className="w-2.5 h-2.5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="3" d="M5 13l4 4L19 7"/>
+                                  </svg>
+                                </span>
+                              )}
+
+                              {/* Info */}
+                              <div className="p-2 flex flex-col gap-0.5 flex-1">
+                                <p className="text-xs font-semibold text-slate-800 leading-tight line-clamp-2 min-h-[2.5rem]">
+                                  {product.name}
+                                </p>
+                                {product.generic_name && (
+                                  <p className="text-[10px] text-slate-400 truncate">{product.generic_name}</p>
+                                )}
+                                <div className="mt-auto pt-1.5 flex items-center justify-between gap-1">
+                                  <span className="text-sm font-black text-emerald-600 leading-none">
+                                    ETB {Number(product.selling_price).toFixed(2)}
+                                  </span>
+                                  <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded-full leading-none ${
+                                    isOut
+                                      ? 'bg-rose-100 text-rose-600'
+                                      : product.availableQuantity <= 15
+                                      ? 'bg-amber-100 text-amber-700'
+                                      : 'bg-emerald-100 text-emerald-700'
+                                  }`}>
+                                    {isOut ? 'Out' : product.availableQuantity}
+                                  </span>
+                                </div>
+                              </div>
+
+                              {/* Hover add overlay */}
+                              {!isOut && !isInCart && (
+                                <div className="absolute inset-0 rounded-xl flex items-end justify-center pb-2 opacity-0 group-hover:opacity-100 transition pointer-events-none">
+                                  <span className="bg-emerald-600 text-white text-xs font-bold px-4 py-1 rounded-full shadow-lg">
+                                    + Add to Cart
+                                  </span>
+                                </div>
+                              )}
+                              {/* Already in cart: tap to add more */}
+                              {!isOut && isInCart && (
+                                <div className="absolute inset-0 rounded-xl flex items-end justify-center pb-2 opacity-0 group-hover:opacity-100 transition pointer-events-none">
+                                  <span className="bg-emerald-700 text-white text-xs font-bold px-4 py-1 rounded-full shadow-lg">
+                                    + Add More
+                                  </span>
+                                </div>
+                              )}
+                            </div>
+                          );
+                        })}
+                    </div>
+                  )}
+                </div>
               </div>
             ) : (
+              <div className="p-4">
               <table className="w-full text-left border-collapse">
                 <thead>
                   <tr className="border-b border-slate-200 text-xs font-semibold text-slate-500 uppercase tracking-wider">
@@ -1083,10 +1290,26 @@ export default function PosPage() {
                   {cartItems.map((item, idx) => (
                     <tr key={item.product.id} className="hover:bg-slate-50/50">
                       <td className="py-3 px-3">
-                        <div className="font-medium text-slate-800">{item.product.name}</div>
-                        <div className="text-xs text-slate-400 flex items-center gap-2">
-                          <span>{item.product.code}</span>
-                          <span className="text-emerald-600">Avail: {item.product.availableQuantity}</span>
+                        <div className="flex items-center gap-2.5">
+                          {/* Product thumbnail */}
+                          <div className="w-9 h-9 rounded-lg border border-slate-100 bg-slate-50 flex items-center justify-center overflow-hidden flex-shrink-0">
+                            {item.product.image_url ? (
+                              <img
+                                src={resolveProductImageUrl(item.product.image_url)}
+                                alt={item.product.name}
+                                className="w-full h-full object-contain p-0.5"
+                              />
+                            ) : (
+                              <ProductImagePlaceholder className="w-6 h-6 opacity-60" />
+                            )}
+                          </div>
+                          <div>
+                            <div className="font-medium text-slate-800">{item.product.name}</div>
+                            <div className="text-xs text-slate-400 flex items-center gap-2">
+                              <span>{item.product.code}</span>
+                              <span className="text-emerald-600">Avail: {item.product.availableQuantity}</span>
+                            </div>
+                          </div>
                         </div>
                       </td>
 
@@ -1150,12 +1373,13 @@ export default function PosPage() {
                   ))}
                 </tbody>
               </table>
+              </div>
             )}
           </div>
         </div>
 
-        {/* Right Column: Customer & Checkout Summary (col-span-4) */}
-        <div className="lg:col-span-4 flex flex-col gap-4">
+        {/* Right Column: Customer & Checkout Summary */}
+        <div className="xl:col-span-4 flex flex-col gap-4">
           {/* Customer Card */}
           <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-sm">
             <label htmlFor="pos-customer-select" className="text-xs font-semibold text-slate-500 uppercase tracking-wider block mb-2">

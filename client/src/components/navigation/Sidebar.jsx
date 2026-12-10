@@ -124,7 +124,7 @@ export default function Sidebar({ isOpen, onClose }) {
 
   return (
     <aside
-      className={`fixed lg:static inset-y-0 left-0 z-40 w-64 h-screen shrink-0 bg-white border-r border-slate-200/90 flex flex-col overflow-hidden transition-transform duration-200 ease-in-out select-none ${
+      className={`fixed lg:static inset-y-0 left-0 z-40 w-60 h-screen shrink-0 bg-white border-r border-slate-200/90 flex flex-col overflow-hidden transition-transform duration-200 ease-in-out select-none ${
         isOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'
       }`}
     >

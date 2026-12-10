@@ -384,7 +384,25 @@ async function setRelationships(productId, items, userId) {
   })));
 }
 
+async function updateImageUrl(productId, imageUrl, userId) {
+  const product = await productRepository.findById(productId);
+  if (!product) throw new AppError('Product not found', { statusCode: 404, code: 'PRODUCT_NOT_FOUND' });
+  await requireOrgAccess(userId, product.organization_id);
+  const updated = await productRepository.updateImageUrl(productId, imageUrl);
+  await auditService.log({
+    organizationId: product.organization_id,
+    actorUserId: userId,
+    action: imageUrl ? 'product.image_uploaded' : 'product.image_removed',
+    resourceType: 'product',
+    resourceId: productId,
+    resourceReference: product.code,
+    details: { imageUrl },
+  }).catch(() => {});
+  return updated;
+}
+
 export default {
   list, getById, create, update, deactivate, activate,
   setActiveIngredients, setUnits, setConversions, setRelationships,
+  updateImageUrl,
 };

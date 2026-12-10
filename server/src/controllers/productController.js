@@ -1,5 +1,38 @@
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import fs from 'node:fs/promises';
+import multer from 'multer';
 import productService from '../services/productService.js';
 import { parseIdParam } from '../utils/parseId.js';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const PRODUCTS_IMG_DIR = path.resolve(__dirname, '../../uploads/products');
+
+// Ensure directory exists on startup
+fs.mkdir(PRODUCTS_IMG_DIR, { recursive: true }).catch(() => {});
+
+// Multer storage for product images — saved as product-<id>.<ext>
+const productImageStorage = multer.diskStorage({
+  destination: (_req, _file, cb) => cb(null, PRODUCTS_IMG_DIR),
+  filename: (req, file, cb) => {
+    const ext = path.extname(file.originalname).toLowerCase() || '.jpg';
+    cb(null, `product-${req.params.id}${ext}`);
+  },
+});
+
+const productImageUpload = multer({
+  storage: productImageStorage,
+  limits: { fileSize: 3 * 1024 * 1024 }, // 3 MB
+  fileFilter: (_req, file, cb) => {
+    if (/^image\/(jpeg|png|webp|gif)$/.test(file.mimetype)) {
+      cb(null, true);
+    } else {
+      cb(new Error('Only JPEG, PNG, WebP, or GIF images are allowed'));
+    }
+  },
+}).single('image');
+
+export const uploadProductImage = productImageUpload;
 
 async function list(req, res, next) {
   try {
@@ -87,7 +120,43 @@ async function setRelationships(req, res, next) {
   } catch (err) { next(err); }
 }
 
+async function uploadImage(req, res, next) {
+  try {
+    if (!req.file) {
+      const AppError = (await import('../errors/AppError.js')).default;
+      return next(new AppError('No file uploaded', { statusCode: 400, code: 'VALIDATION_FAILED' }));
+    }
+    const id = parseIdParam(req.params.id);
+    const imageUrl = `/uploads/products/${req.file.filename}`;
+
+    // Delete old image files for this product (different extensions)
+    const extensions = ['.jpg', '.jpeg', '.png', '.webp', '.gif'];
+    for (const ext of extensions) {
+      const candidate = path.join(PRODUCTS_IMG_DIR, `product-${id}${ext}`);
+      if (candidate !== req.file.path) {
+        await fs.unlink(candidate).catch(() => {});
+      }
+    }
+
+    const product = await productService.updateImageUrl(id, imageUrl, req.user.id);
+    res.json({ success: true, data: { product } });
+  } catch (err) { next(err); }
+}
+
+async function deleteImage(req, res, next) {
+  try {
+    const id = parseIdParam(req.params.id);
+    const extensions = ['.jpg', '.jpeg', '.png', '.webp', '.gif'];
+    for (const ext of extensions) {
+      await fs.unlink(path.join(PRODUCTS_IMG_DIR, `product-${id}${ext}`)).catch(() => {});
+    }
+    const product = await productService.updateImageUrl(id, null, req.user.id);
+    res.json({ success: true, data: { product } });
+  } catch (err) { next(err); }
+}
+
 export default {
   list, getById, create, update, deactivate, activate,
   setActiveIngredients, setUnits, setConversions, setRelationships,
+  uploadImage, deleteImage,
 };

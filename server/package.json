@@ -11,6 +11,7 @@
     "seed": "node src/database/seed.js",
     "seed:organization": "node src/database/seed-organization.js",
     "seed:real": "node src/database/seed-real-data.js",
+    "seed:demo": "node src/database/seed-demo-data.js",
     "test": "node --test --test-concurrency=1 tests/*.test.js"
   },
   "dependencies": {

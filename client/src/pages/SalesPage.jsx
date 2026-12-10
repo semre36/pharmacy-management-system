@@ -281,7 +281,8 @@ export default function SalesPage() {
             />
           </div>
         ) : (
-          <table className="w-full text-left border-collapse">
+          <div className="overflow-x-auto">
+          <table className="w-full text-left border-collapse min-w-[640px]">
             <thead>
               <tr className="bg-slate-50 text-slate-500 text-xs font-semibold uppercase tracking-wider border-b border-slate-200">
                 <th className="py-3 px-4">Sale #</th>
@@ -350,11 +351,12 @@ export default function SalesPage() {
               ))}
             </tbody>
           </table>
+          </div>
         )}
 
         {/* Pagination Bar */}
         {total > 15 && (
-          <div className="p-4 border-t border-slate-200 flex items-center justify-between text-xs text-slate-500">
+          <div className="p-4 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
             <span>Showing {sales.length} of {total} records</span>
             <div className="flex gap-2">
               <button

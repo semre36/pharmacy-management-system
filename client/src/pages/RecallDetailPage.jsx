@@ -288,7 +288,7 @@ export default function RecallDetailPage() {
       </div>
 
       {/* Affected Batches Table */}
-      <div className="bg-white rounded-lg border border-slate-200 shadow-sm overflow-hidden">
+      <div className="bg-white rounded-lg border border-slate-200 shadow-sm overflow-x-auto">
         <div className="p-4 border-b border-slate-200 flex justify-between items-center bg-slate-50">
           <h3 className="text-sm font-bold text-slate-800">
             Affected Batches ({batches.length})
@@ -343,7 +343,7 @@ export default function RecallDetailPage() {
       </div>
 
       {/* Containment Actions Audit Trail */}
-      <div className="bg-white rounded-lg border border-slate-200 shadow-sm overflow-hidden">
+      <div className="bg-white rounded-lg border border-slate-200 shadow-sm overflow-x-auto">
         <div className="p-4 border-b border-slate-200 flex justify-between items-center bg-slate-50">
           <h3 className="text-sm font-bold text-slate-800">
             Containment Actions & Chain of Custody ({actions.length})

@@ -221,7 +221,7 @@ function UsersPage() {
                 </div>
               )}
 
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1">Full Name *</label>
                   <input placeholder="e.g. Dr. Dawit Haile" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:outline-none" />
@@ -249,7 +249,7 @@ function UsersPage() {
 
               <div>
                 <p className="text-xs font-semibold text-slate-700 mb-2">Assigned Roles</p>
-                <div className="grid grid-cols-2 gap-2 border border-slate-200 rounded-lg p-3 bg-slate-50/50">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 border border-slate-200 rounded-lg p-3 bg-slate-50/50">
                   {roles.map((role) => (
                     <label key={role.id} className="flex items-center gap-2 text-xs text-slate-700 hover:text-slate-900 cursor-pointer">
                       <input type="checkbox" className="rounded border-slate-300 text-blue-600 focus:ring-blue-500" checked={selectedRoles.includes(role.id)} onChange={() => toggleRole(role.id)} />
@@ -266,7 +266,7 @@ function UsersPage() {
                 </div>
                 {scopes.length === 0 && <p className="text-xs text-slate-500 italic p-2 bg-slate-50 border border-slate-200 rounded-lg">No scopes assigned — user will not have access to any organization/branch.</p>}
                 {scopes.map((scope, index) => (
-                  <div key={index} className="mt-2 grid grid-cols-4 gap-2 items-center bg-slate-50 p-2.5 rounded-lg border border-slate-200">
+                  <div key={index} className="mt-2 grid grid-cols-2 sm:grid-cols-4 gap-2 items-center bg-slate-50 p-2.5 rounded-lg border border-slate-200">
                     <select value={scope.scopeType} onChange={(e) => updateScope(index, { scopeType: e.target.value })} className="text-xs rounded border border-slate-300 px-2 py-1.5 bg-white">
                       <option value="organization">Organization</option>
                       <option value="branch">Branch</option>
@@ -316,11 +316,11 @@ function UsersPage() {
         </div>
       )}
 
-      <div className="mt-4 bg-white rounded-lg shadow">
+      <div className="mt-4 bg-white rounded-lg shadow overflow-x-auto">
         {loading && <p className="p-5 text-slate-500">Loading…</p>}
         {!loading && users.length === 0 && <p className="p-5 text-slate-500">No users found.</p>}
         {!loading && users.length > 0 && (
-          <table className="w-full text-sm">
+          <table className="w-full text-sm min-w-[480px]">
             <thead>
               <tr className="border-b border-slate-200 text-left text-slate-600">
                 <th className="p-3 font-medium">Name</th>

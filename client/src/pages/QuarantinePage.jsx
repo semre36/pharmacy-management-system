@@ -159,7 +159,7 @@ export default function QuarantinePage() {
       </div>
 
       {/* Cases Table */}
-      <div className="bg-white rounded-lg border border-slate-200 shadow-sm overflow-hidden">
+      <div className="bg-white rounded-lg border border-slate-200 shadow-sm overflow-x-auto">
         {loading ? (
           <div className="p-8 text-center text-slate-500 text-sm">Loading quarantine cases...</div>
         ) : cases.length === 0 ? (

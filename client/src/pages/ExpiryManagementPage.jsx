@@ -198,7 +198,7 @@ export default function ExpiryManagementPage() {
       </div>
 
       {/* Batches Table */}
-      <div className="bg-white rounded-lg border border-slate-200 shadow-sm overflow-hidden">
+      <div className="bg-white rounded-lg border border-slate-200 shadow-sm overflow-x-auto">
         {loading ? (
           <div className="p-8 text-center text-slate-500 text-sm">Loading batch expiry records...</div>
         ) : batches.length === 0 ? (

@@ -54,8 +54,8 @@ export default function ProfilePage() {
     setPhotoError(null);
     setPhotoMsg(null);
 
-    if (file.size > 2 * 1024 * 1024) {
-      setPhotoError('Image must be under 2 MB.');
+    if (file.size > 5 * 1024 * 1024) {
+      setPhotoError('Image must be under 5 MB.');
       return;
     }
     if (!file.type.startsWith('image/')) {
@@ -197,7 +197,7 @@ export default function ProfilePage() {
             <input
               ref={fileInputRef}
               type="file"
-              accept="image/jpeg,image/png,image/webp,image/gif"
+              accept="image/jpeg,image/jpg,image/png,image/webp,image/gif,.jpg,.jpeg,.png,.webp,.gif"
               className="hidden"
               onChange={handleFileChange}
             />
@@ -273,7 +273,7 @@ export default function ProfilePage() {
           </div>
         )}
         <p className="mt-3 text-[11px] text-slate-400">
-          Accepted: JPEG, PNG, WebP, GIF · Max 2 MB · Hover your photo and click the camera icon to change it.
+          Accepted: JPEG, PNG, WebP, GIF · Max 5 MB · Hover your photo and click the camera icon to change it.
         </p>
       </div>
 

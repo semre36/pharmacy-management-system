@@ -53,11 +53,11 @@ function PermissionsPage() {
 
       {error && <p className="mt-3 text-sm text-red-600" role="alert">{error}</p>}
 
-      <div className="mt-4 bg-white rounded-lg shadow p-5">
+      <div className="mt-4 bg-white rounded-lg shadow overflow-x-auto p-5">
         {loading && <p className="text-slate-500">Loading…</p>}
         {!loading && permissions.length === 0 && <p className="text-slate-500">No permissions found.</p>}
         {!loading && permissions.length > 0 && (
-          <table className="w-full text-sm">
+          <table className="w-full text-sm min-w-[400px]">
             <thead>
               <tr className="border-b border-slate-200 text-left text-slate-600">
                 <th className="p-2 font-medium">Code</th>

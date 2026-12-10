@@ -452,7 +452,7 @@ export default function DispensingDetailPage() {
       </div>
 
       {/* Dispensing Medicine Lines Table */}
-      <div className="rounded-lg border border-slate-200 bg-white shadow-sm overflow-hidden">
+      <div className="rounded-lg border border-slate-200 bg-white shadow-sm overflow-x-auto">
         <div className="p-4 border-b border-slate-200 bg-slate-50 flex items-center justify-between">
           <h3 className="text-sm font-bold text-slate-800 uppercase tracking-wider">
             Prescribed Items & Dispensing Quantities
@@ -515,7 +515,7 @@ export default function DispensingDetailPage() {
       </div>
 
       {/* FEFO Batch Allocation Traceability Section */}
-      <div className="rounded-lg border border-slate-200 bg-white shadow-sm overflow-hidden">
+      <div className="rounded-lg border border-slate-200 bg-white shadow-sm overflow-x-auto">
         <div className="p-4 border-b border-slate-200 bg-slate-50 flex items-center justify-between">
           <div>
             <h3 className="text-sm font-bold text-slate-800 uppercase tracking-wider flex items-center gap-2">

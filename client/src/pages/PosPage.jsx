@@ -1416,7 +1416,7 @@ export default function PosPage() {
           </div>
 
           {/* Totals & Payment Summary Card */}
-          <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-sm flex-1 flex flex-col justify-between">
+          <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-sm flex flex-col">
             <div className="space-y-3">
               <h2 className="text-sm font-semibold text-slate-800 border-b border-slate-100 pb-2">
                 Order Summary

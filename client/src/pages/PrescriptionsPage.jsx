@@ -872,8 +872,8 @@ function PrescriptionsPage() {
                 <h4 className="font-semibold text-slate-800 text-sm uppercase tracking-wide mb-3">
                   Prescription Lines
                 </h4>
-                <div className="border border-slate-200 rounded-xl overflow-hidden">
-                  <table className="w-full text-left text-sm">
+                <div className="border border-slate-200 rounded-xl overflow-x-auto">
+                  <table className="w-full text-left text-sm min-w-[560px]">
                     <thead>
                       <tr className="bg-slate-50 text-slate-600 text-xs font-semibold border-b border-slate-200">
                         <th className="py-2.5 px-3">Medicine</th>

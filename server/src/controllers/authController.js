@@ -9,20 +9,27 @@ import auditService from '../services/auditService.js';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const AVATARS_DIR = path.resolve(__dirname, '../../uploads/avatars');
 
+// Ensure avatars directory exists on startup
+fs.mkdir(AVATARS_DIR, { recursive: true }).catch(() => {});
+
 // Multer storage — save as <userId>.<ext>, replace on re-upload
 const avatarStorage = multer.diskStorage({
   destination: (_req, _file, cb) => cb(null, AVATARS_DIR),
   filename: (req, file, cb) => {
-    const ext = path.extname(file.originalname).toLowerCase() || '.jpg';
+    // Normalise .jpg / .jpeg → always store as .jpg
+    let ext = path.extname(file.originalname).toLowerCase();
+    if (ext === '.jpeg') ext = '.jpg';
+    if (!ext) ext = '.jpg';
     cb(null, `${req.user.id}${ext}`);
   },
 });
 
 const avatarUpload = multer({
   storage: avatarStorage,
-  limits: { fileSize: 2 * 1024 * 1024 }, // 2 MB max
+  limits: { fileSize: 5 * 1024 * 1024 }, // 5 MB max
   fileFilter: (_req, file, cb) => {
-    const allowed = /^image\/(jpeg|png|webp|gif)$/;
+    // Accept image/jpg (non-standard) and image/jpeg as well as png/webp/gif
+    const allowed = /^image\/(jpeg|jpg|png|webp|gif)$/;
     if (!allowed.test(file.mimetype)) {
       return cb(new Error('Only JPEG, PNG, WebP, or GIF images are allowed'));
     }
@@ -121,20 +128,19 @@ async function switchContext(req, res, next) {
 }
 
 async function uploadPhoto(req, res, next) {
-  // multer has already saved the file; req.file is populated
   try {
     if (!req.file) {
       return next(new (await import('../errors/AppError.js')).default('No file uploaded', { statusCode: 400, code: 'VALIDATION_FAILED' }));
     }
-    // Build the public URL path the frontend can use: /uploads/avatars/<filename>
     const photoUrl = `/uploads/avatars/${req.file.filename}`;
     const user = await authService.updateProfilePhoto(req.user.id, photoUrl);
 
-    // Delete any old photo file that had a different extension
+    // Delete any old photo files with a different extension
     const extensions = ['.jpg', '.jpeg', '.png', '.webp', '.gif'];
     for (const ext of extensions) {
       const candidate = path.join(AVATARS_DIR, `${req.user.id}${ext}`);
-      if (candidate !== req.file.path) {
+      // Use resolved paths for comparison to handle .jpg / .jpeg normalisation
+      if (path.resolve(candidate) !== path.resolve(req.file.path)) {
         await fs.unlink(candidate).catch(() => {});
       }
     }

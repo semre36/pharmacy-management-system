@@ -125,7 +125,7 @@ export default function RecallsPage() {
       </div>
 
       {/* Recalls Table */}
-      <div className="bg-white rounded-lg border border-slate-200 shadow-sm overflow-hidden">
+      <div className="bg-white rounded-lg border border-slate-200 shadow-sm overflow-x-auto">
         {loading ? (
           <div className="p-8 text-center text-slate-500 text-sm">Loading product recall cases...</div>
         ) : recalls.length === 0 ? (

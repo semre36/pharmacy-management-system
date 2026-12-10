@@ -223,7 +223,7 @@ function GoodsReceiptDetailPage() {
       </div>
 
       {/* Lines Table */}
-      <div className="bg-white rounded-xl border border-slate-200/80 shadow-sm overflow-hidden">
+      <div className="bg-white rounded-xl border border-slate-200/80 shadow-sm overflow-x-auto">
         <div className="p-4 bg-slate-50 border-b border-slate-200/80 flex items-center justify-between">
           <h2 className="text-sm font-bold text-slate-800">Received Line Items</h2>
           <span className="text-xs text-slate-500 font-mono">{(receipt.lines || []).length} lines</span>

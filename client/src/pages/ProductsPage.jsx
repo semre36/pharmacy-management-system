@@ -319,12 +319,12 @@ function ProductsPage() {
       {notice && <p className="mt-3 text-sm text-green-700">{notice}</p>}
       {error && <p className="mt-3 text-sm text-red-600" role="alert">{error}</p>}
 
-      <div className="mt-4 bg-white rounded-lg shadow p-4 grid grid-cols-6 gap-2 items-end">
+      <div className="mt-4 bg-white rounded-lg shadow p-4 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 items-end">
         <input
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           placeholder="Search code/name/barcode/brand/generic/ingredient…"
-          className="col-span-2 rounded border border-slate-300 px-3 py-2 text-sm"
+          className="col-span-2 sm:col-span-1 lg:col-span-2 rounded border border-slate-300 px-3 py-2 text-sm"
         />
         <select value={status} onChange={(e) => setStatus(e.target.value)} className="rounded border border-slate-300 px-3 py-2 text-sm">
           <option value="">All statuses</option>
@@ -484,7 +484,7 @@ function ProductsPage() {
         {!loading && products.length === 0 && <p className="p-5 text-slate-500">No products found.</p>}
         {!loading && products.length > 0 && (
           <>
-            <table className="w-full text-sm">
+            <table className="w-full text-sm min-w-[640px]">
               <thead>
                 <tr className="border-b border-slate-200 text-left text-slate-600">
                   <th className="p-3 font-medium w-14">Image</th>
